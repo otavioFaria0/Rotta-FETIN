@@ -54,6 +54,21 @@
     if (_origemCoords && _destinoCoords) _onCalcular();
   }, 350);
 
+  // Reage a alterações nos bloqueios vindos do módulo de mapas
+  window.addEventListener('truckway:bloqueios:changed', (e) => {
+    try {
+      console.log('[Rota] recebeu truckway:bloqueios:changed', e && e.detail && e.detail.geojson?.features?.length);
+      // redesenha os bloqueios no mapa de rota
+      _desenharBloqueiosRota();
+      // se já houver uma rota calculada, recalcula considerando os bloqueios
+      if (_origemCoords && _destinoCoords) {
+        _debouncedRecalcular();
+      }
+    } catch (err) {
+      console.warn('[Rota] erro ao reagir a mudança de bloqueios', err);
+    }
+  });
+
 
   // ══════════════════════════════════════════
   //  MAPA
@@ -556,6 +571,142 @@
     };
   }
 
+  // Tenta recalcular no ORS usando margens crescentes e subconjuntos de bloqueios
+  async function _tentarORSComMargens(pontosValidos, bloqueiosNaRota) {
+    if (!Config.ORS_API_KEY) return null;
+    const margens = [0.0006, 0.0012, 0.0024, 0.004]; // graus (~60m..400m dependendo da lat)
+
+    // helper para tentar com um conjunto de bloqueios e uma margem
+    async function tentarCom(bloqSet, margem) {
+      const avoid = bloqSet.map(b => _bloqueioParaPoligono(b, margem)).filter(Boolean);
+      if (!avoid.length) return null;
+      try {
+        const rota = await _chamarORS(pontosValidos, _dimAtual, avoid, false);
+        const cruzam = _encontrarBloqueiosNaRota(rota, bloqueiosNaRota);
+        if (!cruzam.length) return rota;
+      } catch (e) {
+        // continue tentando outras margens/subsets
+      }
+      return null;
+    }
+
+    // 1) tentar com todos os bloqueios e margens
+    for (const m of margens) {
+      const r = await tentarCom(bloqueiosNaRota, m);
+      if (r) return r;
+    }
+
+    // 2) tentar remover um bloqueio de cada vez (subconjuntos size n-1)
+    for (let i = 0; i < bloqueiosNaRota.length; i++) {
+      const subset = bloqueiosNaRota.filter((_, idx) => idx !== i);
+      for (const m of margens) {
+        const r = await tentarCom(subset, m);
+        if (r) return r;
+      }
+    }
+
+    // 3) tentar evitar cada bloqueio individualmente (pelo menos evitar parte)
+    for (let i = 0; i < bloqueiosNaRota.length; i++) {
+      const single = [bloqueiosNaRota[i]];
+      for (const m of margens) {
+        const r = await tentarCom(single, m);
+        if (r) return r;
+      }
+    }
+
+    return null;
+  }
+
+  // ──────────────────────────────────────────────────
+  // Fallback heurístico para OSRM: gera waypoints deslocados
+  // para forçar desvio quando ORS não está disponível
+  // ──────────────────────────────────────────────────
+  function _centroideFeature(feature) {
+    const geom = feature.geometry;
+    if (!geom) return null;
+    let coords = [];
+    if (geom.type === 'Polygon') coords = geom.coordinates[0];
+    else if (geom.type === 'LineString') coords = geom.coordinates;
+    if (!coords.length) return null;
+    let sx = 0, sy = 0;
+    coords.forEach(c => { sx += c[0]; sy += c[1]; });
+    return [sx / coords.length, sy / coords.length]; // [lon, lat]
+  }
+
+  function _nearestSegmentIndex(routeCoords, lon, lat) {
+    let best = { idx: 0, dist: Infinity };
+    for (let i = 0; i < routeCoords.length - 1; i++) {
+      const [lonA, latA] = routeCoords[i];
+      const [lonB, latB] = routeCoords[i + 1];
+      const d = _distanciaPontoSegmentoRota(lat, lon, latA, lonA, latB, lonB);
+      if (d < best.dist) { best = { idx: i, dist: d }; }
+    }
+    return best.idx;
+  }
+
+  function _gerarCandidatesParaBloqueio(routeCoords, bloqueioFeature, margemGraus = 0.0018) {
+    const centro = _centroideFeature(bloqueioFeature);
+    if (!centro) return [];
+    const [clon, clat] = centro;
+    const segIdx = _nearestSegmentIndex(routeCoords, clon, clat);
+    const [lonA, latA] = routeCoords[segIdx];
+    const [lonB, latB] = routeCoords[segIdx + 1] || routeCoords[segIdx];
+
+    const dx = lonB - lonA;
+    const dy = latB - latA;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+
+    // dois candidatos (lado esquerdo/direito do segmento)
+    const cand1 = { lon: clon + nx * margemGraus, lat: clat + ny * margemGraus };
+    const cand2 = { lon: clon - nx * margemGraus, lat: clat - ny * margemGraus };
+    return [cand1, cand2];
+  }
+
+  async function _tentarRerouteHeuristico(pontosOriginais, routeBaseGeoJSON, bloqueios) {
+    try {
+      const routeCoords = routeBaseGeoJSON?.features?.[0]?.geometry?.coordinates || [];
+      if (!routeCoords.length) return null;
+
+      // gerar candidatos para todos os bloqueios (agrupados)
+      let candidates = [];
+      bloqueios.forEach((b) => {
+        const c = _gerarCandidatesParaBloqueio(routeCoords, b);
+        candidates = candidates.concat(c);
+      });
+
+      // limitar tentativas: 1) primeiro candidatos lado A, 2) lado B, 3) ambos
+      const attempts = [];
+      // attempt A: use first candidate of each bloqueio
+      attempts.push(candidates.filter((_, i) => i % 2 === 0));
+      // attempt B: use second candidate
+      attempts.push(candidates.filter((_, i) => i % 2 === 1));
+      // attempt C: use all candidates
+      attempts.push(candidates);
+
+      for (const attempt of attempts) {
+        if (!attempt.length) continue;
+        // inserir candidatos entre origem e destino (após origem)
+        const pontosTentativa = [pontosOriginais[0], ...attempt, ...pontosOriginais.slice(1)];
+        try {
+          const tentativa = await _chamarOSRM(pontosTentativa);
+          // verificar se essa rota resultante ainda cruza algum bloqueio
+          const bloqueiosNaRotaTent = _encontrarBloqueiosNaRota(tentativa, bloqueios);
+          if (!bloqueiosNaRotaTent.length) {
+            console.log('[Rota] reroute heurístico bem-sucedido com waypoints', attempt);
+            return tentativa;
+          }
+        } catch (err) {
+          console.warn('[Rota] tentativa heurística falhou', err);
+        }
+      }
+    } catch (e) {
+      console.warn('[Rota] erro no fallback heurístico', e);
+    }
+    return null;
+  }
+
     async function _chamarORS(pontos, dim, avoidFeatures = null, permitirFallbackOSRM = true) {
     if (!Config.ORS_API_KEY) {
       console.warn('[Truckway/Rota] ORS_API_KEY ausente — usando fallback OSRM.');
@@ -643,6 +794,11 @@
       // 2) encontra apenas os bloqueios que realmente cruzam a rota
       const bloqueiosNaRota = _encontrarBloqueiosNaRota(rotaBase, bloqueios);
 
+      if (bloqueiosNaRota.length) {
+        console.log(`[Rota] detectados ${bloqueiosNaRota.length} bloqueio(s) cruzando a rota.`);
+        try { window.TruckwayShowToast && window.TruckwayShowToast('Bloqueio detectado na rota — tentando recalcular...', 3000); } catch (e) {}
+      }
+
       let rotaFinal = rotaBase;
       let rotaOriginal = null;
       let avisoBloqueio = false;
@@ -656,10 +812,32 @@
         if (avoidFeatures.length) {
           try {
             rotaOriginal = rotaBase;
-            rotaFinal = await _chamarORS(pontosValidos, _dimAtual, avoidFeatures, false);
-            avisoBloqueio = true;
+            // tenta recalcular com ORS usando margens e subconjuntos para evitar múltiplos bloqueios
+            const tentativaORS = await _tentarORSComMargens(pontosValidos, bloqueiosNaRota);
+            if (tentativaORS) {
+              rotaFinal = tentativaORS;
+              avisoBloqueio = true;
+              try { window.TruckwayShowToast && window.TruckwayShowToast('Rota desviada com sucesso (ORS).', 2500); } catch (e) {}
+            } else {
+              // se falhou no ORS, tenta fallback heurístico OSRM
+              console.log('[Rota] ORS não retornou rota válida para todos os bloqueios; tentando fallback heurístico (OSRM + waypoints).');
+              const tentativaHeur = await _tentarRerouteHeuristico(pontosValidos, rotaBase, bloqueiosNaRota);
+              if (tentativaHeur) {
+                rotaFinal = tentativaHeur;
+                avisoBloqueio = true;
+                rotaOriginal = rotaBase;
+                try { window.TruckwayShowToast && window.TruckwayShowToast('Rota desviada (fallback heurístico).', 3000); } catch (e) {}
+              } else {
+                console.warn('[Truckway/Rota] Não foi possível gerar rota desviada para todos os bloqueios; mantendo rota base.');
+                try { window.TruckwayShowToast && window.TruckwayShowToast('Falha ao desviar rota — mantendo rota original.', 4000); } catch (e) {}
+                rotaFinal = rotaBase;
+                rotaOriginal = null;
+                avisoBloqueio = false;
+              }
+            }
           } catch (err) {
-            console.warn('[Truckway/Rota] Falha ao gerar rota desviada, mantendo rota base.', err);
+            console.warn('[Truckway/Rota] Erro durante tentativa de reroute', err);
+            try { window.TruckwayShowToast && window.TruckwayShowToast('Erro ao calcular desvio — mantendo rota original.', 4000); } catch (e) {}
             rotaFinal = rotaBase;
             rotaOriginal = null;
             avisoBloqueio = false;
@@ -693,7 +871,12 @@
         destinoCoords: _destinoCoords,
         waypoints: _waypointsCoords.filter(Boolean),
         avisoBloqueio,
+        bloqueiosNaRota: bloqueiosNaRota || [],
       };
+
+      try {
+        window.dispatchEvent(new CustomEvent('truckway:rota:changed', { detail: { estado: window.TruckwayEstado } }));
+      } catch (e) { /* ignore environments without CustomEvent support */ }
 
       _desenharRota();
       _mostrarResultado(resumo);
