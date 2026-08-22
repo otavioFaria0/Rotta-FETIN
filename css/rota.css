@@ -122,6 +122,9 @@
   border: 0; border-radius: 5px; padding: 5px 7px;
   background: #dc2626; color: #fff; font: 700 10px/1 Arial, Helvetica, sans-serif; cursor: pointer;
 }
+.rota-painel-bloqueios__acoes { display: flex; gap: 4px; flex-shrink: 0; }
+.rota-painel-bloqueios .rota-painel-bloqueios__ver { background: #0c61eb; }
+.rota-painel-bloqueios .rota-painel-bloqueios__ver:hover { background: #0a52c8; }
 
 .rota-painel--expandido {
   max-height: 100%;

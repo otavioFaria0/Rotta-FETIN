@@ -680,11 +680,23 @@
       const item = document.createElement('div'); item.className = 'painel-bloqueios__item';
       const texto = document.createElement('span');
       texto.textContent = `${/Polygon/.test(bloqueio.geometry?.type || '') ? 'Área' : 'Trecho'} bloqueado ${indice + 1}`;
+      const acoes = document.createElement('span'); acoes.className = 'painel-bloqueios__acoes';
+      const ver = document.createElement('button');
+      ver.type = 'button'; ver.className = 'painel-bloqueios__ver'; ver.textContent = 'Ver';
+      ver.addEventListener('click', () => _verBloqueioNoMapa(indice));
       const remover = document.createElement('button');
       remover.type = 'button'; remover.className = 'painel-bloqueios__remover'; remover.textContent = 'Remover';
       remover.addEventListener('click', () => _removerBloqueioByIndex(indice));
-      item.append(texto, remover); painel.appendChild(item);
+      acoes.append(ver, remover); item.append(texto, acoes); painel.appendChild(item);
     });
+  }
+
+  function _verBloqueioNoMapa(indice) {
+    if (!_mapa || !_bloqueios[indice]?.geometry) return;
+    try {
+      const limites = L.geoJSON(_bloqueios[indice]).getBounds();
+      if (limites.isValid()) _mapa.fitBounds(limites, { padding: [65, 65], maxZoom: 16, animate: true });
+    } catch (erro) { console.warn('Não foi possível localizar o bloqueio', erro); }
   }
 
   function _adicionarBotaoCentralizar() {

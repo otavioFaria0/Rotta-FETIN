@@ -191,6 +191,12 @@
 }
 .painel-bloqueios__remover:hover,
 .popup-bloqueio__remover:hover { background: #b91c1c; }
+.painel-bloqueios__acoes { display: flex; gap: 5px; flex-shrink: 0; }
+.painel-bloqueios__ver {
+  border: 0; border-radius: 7px; padding: 7px 10px;
+  background: #0c61eb; color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+}
+.painel-bloqueios__ver:hover { background: #0a52c8; }
 .painel-bloqueios__vazio { margin: 0; color: #64748b; font-size: 13px; line-height: 1.45; }
 
 .popup-bloqueio { display: grid; gap: 8px; min-width: 205px; }

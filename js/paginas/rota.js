@@ -601,10 +601,23 @@
       const item = document.createElement('div');
       const nome = document.createElement('span');
       nome.textContent = `${/Polygon/.test(bloqueio.geometry?.type || '') ? 'Área' : 'Trecho'} bloqueado ${indice + 1}`;
+      const acoes = document.createElement('span'); acoes.className = 'rota-painel-bloqueios__acoes';
+      const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'rota-painel-bloqueios__ver'; ver.textContent = 'Ver';
+      ver.addEventListener('click', () => _verBloqueioRota(indice));
       const remover = document.createElement('button'); remover.type = 'button'; remover.textContent = 'Remover';
       remover.addEventListener('click', () => _removerBloqueioDaRota(indice));
-      item.append(nome, remover); painel.appendChild(item);
+      acoes.append(ver, remover); item.append(nome, acoes); painel.appendChild(item);
     });
+  }
+
+  function _verBloqueioRota(indice) {
+    if (!_mapa) return;
+    const bloqueio = _obterBloqueiosAtuais()[indice];
+    if (!bloqueio?.geometry) return;
+    try {
+      const limites = L.geoJSON(bloqueio).getBounds();
+      if (limites.isValid()) _mapa.fitBounds(limites, { padding: [70, 70], maxZoom: 16, animate: true });
+    } catch (erro) { console.warn('[Rota] não foi possível localizar o bloqueio', erro); }
   }
 
   function _removerBloqueioDaRota(indice) {
