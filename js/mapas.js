@@ -113,6 +113,8 @@
     setTimeout(() => { if (_mapa) _mapa.invalidateSize(); }, 200);
 
     _adicionarPOIs();
+    _mapa.on('zoomend', _atualizarEscalaPOIs);
+    _atualizarEscalaPOIs();
     // carregar e desenhar bloqueios salvos
     _carregarBloqueios();
     _adicionarBotaoModoNoturno();
@@ -835,6 +837,17 @@
           </span>
         </div>`);
     });
+  }
+
+  // Impede que os POIs cubram bairros inteiros quando o usuário afasta o mapa.
+  // O CSS mantém a redução suave e preserva o ponto central do marcador.
+  function _atualizarEscalaPOIs() {
+    if (!_mapa) return;
+    const container = document.getElementById('mapa-container');
+    if (!container) return;
+    const zoom = _mapa.getZoom();
+    container.classList.toggle('mapa-pois--compactos', zoom <= 11 && zoom > 8);
+    container.classList.toggle('mapa-pois--minimos', zoom <= 8);
   }
 
   function _criarMarcadorRota(tipo, coords) {
