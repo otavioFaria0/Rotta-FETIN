@@ -187,14 +187,15 @@
     _camadaRota.clearLayers();
     if (!estado?.rotaGeoJSON) return;
 
-    // Rota original (tracejada), só quando houve desvio
+    // Rota antiga: apenas uma referência visual do trecho que foi descartado
+    // porque cruzava um bloqueio. A rota azul abaixo é sempre a rota validada.
     if (estado.avisoBloqueio && estado.rotaOriginalGeoJSON) {
       L.geoJSON(estado.rotaOriginalGeoJSON, {
         style: {
-          color: '#94a3b8',
+          color: '#f97316',
           weight: 4,
-          opacity: 0.65,
-          dashArray: '8 8',
+          opacity: 0.78,
+          dashArray: '10 10',
           lineJoin: 'round',
           lineCap: 'round',
         },
@@ -987,6 +988,17 @@
 
       const feature = rotaFinal.features[0];
       if (versaoDesteCalculo !== _versaoCalculo) return;
+      const bloqueiosNaRotaFinal = _encontrarBloqueiosNaRota(rotaFinal, bloqueiosNaRota);
+      if (bloqueiosNaRotaFinal.length) {
+        throw new Error('A alternativa calculada ainda cruza um bloqueio e foi descartada por segurança.');
+      }
+      // Só preserve a rota antiga se ela for comprovadamente a rota descartada.
+      // Isso evita exibir uma linha duplicada ou uma referência fora de contexto.
+      const rotaAntigaCruzaBloqueio = rotaOriginal && _encontrarBloqueiosNaRota(rotaOriginal, bloqueiosNaRota).length > 0;
+      if (!rotaAntigaCruzaBloqueio) {
+        rotaOriginal = null;
+        avisoBloqueio = false;
+      }
       const resumo = {
         ...feature.properties.summary,
         duration: _estimarDuracaoRealista(feature.properties.summary.distance, feature.properties.summary.duration),

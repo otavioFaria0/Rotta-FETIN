@@ -101,6 +101,8 @@ if (process.env.ROTA_INTEGRATION === '1') {
     await new Promise((resolve) => setTimeout(resolve, 7000));
     assert.ok(window.TruckwayEstado?.rotaGeoJSON, 'o evento deve recalcular a rota');
     assert.equal(window.__rotaTest.encontrarBloqueios(window.TruckwayEstado.rotaGeoJSON, [bloqueio]).length, 0);
+    assert.ok(window.TruckwayEstado.rotaOriginalGeoJSON, 'a rota antiga bloqueada deve ficar disponível como referência');
+    assert.equal(window.__rotaTest.encontrarBloqueios(window.TruckwayEstado.rotaOriginalGeoJSON, [bloqueio]).length, 1);
     console.log('OK: recálculo automático após adicionar bloqueio.');
   })().catch((erro) => { console.error(erro); process.exitCode = 1; });
 }

@@ -876,6 +876,15 @@
       _camadaRotaExterna.clearLayers();
 
       try {
+        // Referência da rota descartada: aparece somente quando a aba Rota
+        // confirmou que ela cruzava um bloqueio e validou a alternativa azul.
+        let limitesRotaAntiga = null;
+        if (estado.avisoBloqueio && estado.rotaOriginalGeoJSON) {
+          const camadaAntiga = L.geoJSON(estado.rotaOriginalGeoJSON, {
+            style: { color: '#f97316', weight: 4, opacity: 0.78, dashArray: '10 10', lineCap: 'round', lineJoin: 'round', interactive: false },
+          }).addTo(_camadaRotaExterna);
+          limitesRotaAntiga = camadaAntiga.getBounds();
+        }
         const camadaDaRota = L.geoJSON(estado.rotaGeoJSON, {
           style: { color: '#0c61eb', weight: 6, opacity: 0.98, lineCap: 'round', lineJoin: 'round' },
         }).addTo(_camadaRotaExterna);
@@ -883,6 +892,7 @@
         if (estado.destinoCoords) _criarMarcadorRota('destino', [estado.destinoCoords.lat, estado.destinoCoords.lon]).addTo(_camadaRotaExterna);
 
         const limites = camadaDaRota.getBounds();
+        if (limitesRotaAntiga?.isValid()) limites.extend(limitesRotaAntiga);
         if (limites.isValid()) _mapa.fitBounds(limites, { padding: [55, 55], animate: true });
 
         // destacar bloqueios que ainda cruzam a rota (se o servidor/rota informou)
