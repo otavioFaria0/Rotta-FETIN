@@ -73,9 +73,10 @@
       </div>
 
       <!-- Veículo e restrições enviadas ao roteador -->
-      <div class="veiculo-seletor__cabecalho">
-        <strong>Veículo</strong><span id="veiculo-restricoes">Toco · PBT 16 t · 4,4 m</span>
-      </div>
+      <button id="btn-veiculos-expandir" class="veiculo-seletor__cabecalho" type="button" aria-expanded="false" aria-controls="veiculo-opcoes">
+        <span><strong>Veículo</strong><small id="veiculo-restricoes">TOCO · PBT 16 t · 4,4 m</small></span><b aria-hidden="true">⌄</b>
+      </button>
+      <div id="veiculo-opcoes" class="veiculo-opcoes" hidden>
       <div class="veiculo-chips" role="radiogroup" aria-label="Tipo de veículo">
         <button class="veiculo-chip veiculo-chip--ativo" type="button" data-veiculo="toco"
           data-peso="16" data-altura="4.4" data-largura="2.6" data-comprimento="14.0">
@@ -112,6 +113,7 @@
           <span class="veiculo-chip__nome">Mini</span>
           <span class="veiculo-chip__sub">PBT 5 t · 6 m</span>
         </button>
+      </div>
       </div>
 
       <!-- Erro -->

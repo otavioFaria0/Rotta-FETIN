@@ -1424,6 +1424,13 @@
   // ══════════════════════════════════════════
 
   function _inicializarVeiculos() {
+    const botaoExpandir = document.getElementById('btn-veiculos-expandir');
+    const opcoes = document.getElementById('veiculo-opcoes');
+    botaoExpandir?.addEventListener('click', () => {
+      if (!opcoes) return;
+      opcoes.hidden = !opcoes.hidden;
+      botaoExpandir.setAttribute('aria-expanded', String(!opcoes.hidden));
+    });
     document.querySelectorAll('.veiculo-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         document.querySelectorAll('.veiculo-chip').forEach((c) => c.classList.remove('veiculo-chip--ativo'));
@@ -1436,6 +1443,8 @@
           comprimento: chip.dataset.comprimento,
         };
         _atualizarResumoVeiculo();
+        if (opcoes) opcoes.hidden = true;
+        botaoExpandir?.setAttribute('aria-expanded', 'false');
         if (_origemCoords && _destinoCoords) _debouncedRecalcular();
       });
     });
