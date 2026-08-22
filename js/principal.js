@@ -1,8 +1,10 @@
-localStorage.setItem("Tema", "Claro");
+if (!localStorage.getItem("Tema")) localStorage.setItem("Tema", "Claro");
 
-export function alternarTema() {
+function alternarTema() {
     const temaAtual = localStorage.getItem("Tema");
     const novoTema = temaAtual === "Claro" ? "Escuro" : "Claro";
     localStorage.setItem("Tema", novoTema);
     window.location.reload();
 }
+
+window.alternarTema = alternarTema;

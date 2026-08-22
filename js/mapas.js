@@ -29,8 +29,11 @@
   let _modoNoturno   = false;
   let _alertadosPOI  = new Set();     // IDs de POIs já alertados nesta sessão
   let _layerTile     = null;          // referência à camada de tiles
+  let _desenhoBloqueio = null;
 
   const COORDS_PADRAO = [-22.2568, -45.7036]; // Inatel
+
+  const CHAVE_TEMA_MAPA = 'truckway_tema_mapa';
 
   const TILES = {
     dia:   'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -47,6 +50,7 @@
       _mapa.remove();
       _mapa          = null;
       _camadaPOI     = null;
+      _camadaBloqueios = null;
       _camadaRotaExterna = null;
       _markerUsuario = null;
       _layerTile     = null;
@@ -133,6 +137,56 @@
     window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: _bloqueios || [] };
   }
 
+  function _coordenadaValida(coordenada) {
+    return Array.isArray(coordenada) && coordenada.length >= 2 &&
+      Number.isFinite(Number(coordenada[0])) && Number.isFinite(Number(coordenada[1]));
+  }
+
+  function _normalizarLinha(coordenadas) {
+    if (!Array.isArray(coordenadas)) return null;
+    const pontos = coordenadas.filter(_coordenadaValida).map(([lon, lat]) => [Number(lon), Number(lat)]);
+    return pontos.length >= 2 ? pontos : null;
+  }
+
+  function _normalizarAnel(coordenadas) {
+    const pontos = _normalizarLinha(coordenadas);
+    if (!pontos || pontos.length < 3) return null;
+    const primeiro = pontos[0], ultimo = pontos[pontos.length - 1];
+    if (primeiro[0] !== ultimo[0] || primeiro[1] !== ultimo[1]) pontos.push([...primeiro]);
+    return pontos.length >= 4 ? pontos : null;
+  }
+
+  // Salva apenas GeoJSON válido, fechando polígonos automaticamente. Assim não
+  // há bloqueios invisíveis ou impossíveis de enviar ao roteador.
+  function _normalizarBloqueio(feature) {
+    if (!feature) return null;
+    const entrada = feature.type === 'Feature' ? feature : { type: 'Feature', geometry: feature };
+    const geometry = entrada.geometry;
+    if (!geometry?.type) return null;
+    let coordinates = null;
+    if (geometry.type === 'LineString') {
+      coordinates = _normalizarLinha(geometry.coordinates);
+      if (!coordinates) return null;
+    }
+    else if (geometry.type === 'MultiLineString') {
+      coordinates = (geometry.coordinates || []).map(_normalizarLinha).filter(Boolean);
+      if (!coordinates.length) return null;
+    } else if (geometry.type === 'Polygon') {
+      coordinates = (geometry.coordinates || []).map(_normalizarAnel).filter(Boolean);
+      if (!coordinates.length) return null;
+    } else if (geometry.type === 'MultiPolygon') {
+      coordinates = (geometry.coordinates || []).map((poligono) => poligono.map(_normalizarAnel).filter(Boolean)).filter((poligono) => poligono.length);
+      if (!coordinates.length) return null;
+    } else return null;
+
+    return {
+      type: 'Feature',
+      id: entrada.id || `bloqueio-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      properties: { ...(entrada.properties || {}), via_bloqueada: true },
+      geometry: { type: geometry.type, coordinates },
+    };
+  }
+
   function _resetMapaProntoPromise() {
     _mapaPronto = false;
     _mapaProntoPromise = new Promise((resolve) => { _mapaProntoResolve = resolve; });
@@ -148,7 +202,8 @@
   function _carregarBloqueios() {
     try {
       const raw = localStorage.getItem('truckway_bloqueios');
-      _bloqueios = raw ? JSON.parse(raw) : [];
+      const dados = raw ? JSON.parse(raw) : [];
+      _bloqueios = Array.isArray(dados) ? dados.map(_normalizarBloqueio).filter(Boolean) : [];
     } catch (e) { _bloqueios = []; }
     _desenharBloqueios();
     window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: _bloqueios || [] };
@@ -161,59 +216,78 @@
     if (!_camadaBloqueios) _camadaBloqueios = L.layerGroup().addTo(_mapa);
     _camadaBloqueios.clearLayers();
 
+    // L.geoJSON renderiza todos os tipos suportados (LineString, MultiLineString,
+    // Polygon e MultiPolygon) de maneira consistente. O desenho manual anterior
+    // ignorava geometrias válidas e deixava itens aparentarem desaparecer.
     (_bloqueios || []).forEach((feat, idx) => {
       try {
-        if (feat?.type === 'Feature' && feat.geometry?.type === 'LineString') {
-          const coords = feat.geometry.coordinates.map(c => [c[1], c[0]]);
-          const poly = L.polyline(coords, { color: '#d33', weight: 6, opacity: 0.85 }).addTo(_camadaBloqueios);
-          poly.bindPopup(`<div style="min-width:160px"><strong>Via bloqueada</strong><div style="margin-top:8px"><button data-idx="${idx}" class="remover-bloqueio-btn">Remover bloqueio</button></div></div>`);
-          poly.on('popupopen', (ev) => {
-            const el = ev.popup._contentNode.querySelector('.remover-bloqueio-btn');
-            if (el) el.addEventListener('click', () => {
-              window.TruckwayRemoverBloqueio(idx);
-              try { ev.popup.remove(); } catch (e) { /* fallback */ }
-            });
-          });
-        } else if (feat?.type === 'Feature' && feat.geometry?.type === 'Polygon') {
-          const coords = feat.geometry.coordinates[0].map(c => [c[1], c[0]]);
-          const poly = L.polygon(coords, { color: '#d33', weight: 2, fillColor: 'rgba(211,33,33,0.2)', opacity: 0.9 }).addTo(_camadaBloqueios);
-          poly.bindPopup(`<div style="min-width:160px"><strong>Área bloqueada</strong><div style="margin-top:8px"><button data-idx="${idx}" class="remover-bloqueio-btn">Remover bloqueio</button></div></div>`);
-          poly.on('popupopen', (ev) => {
-            const el = ev.popup._contentNode.querySelector('.remover-bloqueio-btn');
-            if (el) el.addEventListener('click', () => {
-              window.TruckwayRemoverBloqueio(idx);
-              try { ev.popup.remove(); } catch (e) { /* fallback */ }
-            });
-          });
-        }
+        const ehArea = /Polygon/.test(feat.geometry?.type || '');
+        L.geoJSON(feat, {
+          style: {
+            color: '#dc2626', weight: ehArea ? 3 : 7, opacity: 0.95,
+            fillColor: '#ef4444', fillOpacity: ehArea ? 0.24 : 0,
+            lineCap: 'round', lineJoin: 'round',
+          },
+          onEachFeature: (_, layer) => {
+            // O Leaflet pode recriar o DOM do popup. Um elemento novo a cada
+            // abertura mantém o listener de remoção confiável.
+            layer.bindPopup(() => _criarPopupBloqueio(idx, ehArea), { closeButton: true });
+            layer.on('click', () => layer.openPopup());
+          },
+        }).addTo(_camadaBloqueios);
       } catch (e) { console.warn('Erro desenhando bloqueio', e); }
     });
+    _atualizarPainelBloqueios();
+  }
+
+  function _criarPopupBloqueio(idx, ehArea) {
+    const popup = document.createElement('div');
+    popup.className = 'popup-bloqueio';
+    const titulo = document.createElement('strong');
+    titulo.textContent = ehArea ? 'Área bloqueada' : 'Via bloqueada';
+    const descricao = document.createElement('span');
+    descricao.textContent = 'Toque em remover para liberar este trecho.';
+    const remover = document.createElement('button');
+    remover.type = 'button';
+    remover.className = 'popup-bloqueio__remover';
+    remover.textContent = 'Remover bloqueio';
+    remover.addEventListener('click', (evento) => {
+      evento.preventDefault();
+      evento.stopPropagation();
+      _removerBloqueioByIndex(idx);
+      _mapa?.closePopup();
+    });
+    popup.append(titulo, descricao, remover);
+    return popup;
   }
 
   // Adiciona um bloqueio (feature GeoJSON) e redesenha
   function _adicionarBloqueio(feature) {
-    if (!feature) return;
-    if (feature.type !== 'Feature') feature = { type: 'Feature', geometry: feature };
-    feature.properties = feature.properties || {};
-    feature.id = feature.id || String(Date.now());
-    _bloqueios.push(feature);
+    const bloqueio = _normalizarBloqueio(feature);
+    if (!bloqueio) {
+      _exibirToast('Bloqueio inválido: marque ao menos dois pontos na via ou uma área fechada.');
+      return false;
+    }
+    _bloqueios.push(bloqueio);
     _salvarBloqueios();
     _desenharBloqueios();
     _exibirToast('Bloqueio adicionado.');
     // notifica outros módulos (rota.js) que os bloqueios mudaram
     try { _emitBloqueiosChanged(); } catch (e) {}
+    return true;
   }
 
   function _removerBloqueioByIndex(idx) {
-    if (typeof idx !== 'number') return;
+    if (typeof idx !== 'number' || idx < 0 || idx >= _bloqueios.length) return false;
     _bloqueios.splice(idx, 1);
     _salvarBloqueios();
     _desenharBloqueios();
     _exibirToast('Bloqueio removido.');
     try { _emitBloqueiosChanged(); } catch (e) {}
+    return true;
   }
 
-  // Inicia modo de desenho simples: clique para adicionar pontos, botão Finish para concluir
+  // Inicia uma sessão única de desenho, com prévia e desfazer de pontos.
   function _startDrawBloqueio() {
     if (!_mapa) {
       _drawBloqueioPendente = true;
@@ -222,57 +296,50 @@
       return;
     }
 
+    _desenhoBloqueio?.cancelar(false);
     const wrapper = document.querySelector('.mapa-wrapper') || document.body;
-    _exibirToast('Modo desenho: clique no mapa para marcar a via. Use "Concluir" para salvar.');
+    const pontos = [];
+    const camadaPrevia = L.layerGroup().addTo(_mapa);
+    const painel = document.createElement('section');
+    painel.className = 'mapa-desenho';
+    painel.innerHTML = '<strong>Marcar trecho bloqueado</strong><span>Clique sobre a via para adicionar pontos.</span><div class="mapa-desenho__acoes"><button type="button" data-acao="desfazer">Desfazer</button><button type="button" data-acao="salvar" disabled>Salvar</button><button type="button" data-acao="cancelar">Cancelar</button></div>';
+    wrapper.appendChild(painel);
+    const descricao = painel.querySelector('span');
+    const desfazer = painel.querySelector('[data-acao="desfazer"]');
+    const salvar = painel.querySelector('[data-acao="salvar"]');
+    const cancelar = painel.querySelector('[data-acao="cancelar"]');
 
-    let pontos = [];
-    let tempLayer = null;
-
-    function onMapClick(e) {
-      pontos.push([e.latlng.lat, e.latlng.lng]);
-      if (tempLayer) _mapa.removeLayer(tempLayer);
-      tempLayer = L.polyline(pontos.map(p => [p[0], p[1]]), { color: '#f55', weight: 4, dashArray: '6 6' }).addTo(_mapa);
+    function atualizarPrevia() {
+      camadaPrevia.clearLayers();
+      pontos.forEach((ponto, indice) => L.circleMarker(ponto, { radius: 5, color: '#b91c1c', fillColor: '#fff', fillOpacity: 1, weight: 3 }).bindTooltip(String(indice + 1), { permanent: true, direction: 'top', className: 'mapa-desenho__numero' }).addTo(camadaPrevia));
+      if (pontos.length > 1) L.polyline(pontos, { color: '#dc2626', weight: 5, dashArray: '8 8', lineCap: 'round' }).addTo(camadaPrevia);
+      descricao.textContent = pontos.length ? `${pontos.length} ponto${pontos.length === 1 ? '' : 's'} marcado${pontos.length === 1 ? '' : 's'} — siga o eixo da via.` : 'Clique sobre a via para adicionar pontos.';
+      salvar.disabled = pontos.length < 2;
+      desfazer.disabled = !pontos.length;
     }
-
-    function finish() {
-      _mapa.off('click', onMapClick);
-      finishBtn.remove(); cancelBtn.remove(); info.remove();
-      if (tempLayer) { tempLayer.remove(); tempLayer = null; }
-      if (pontos.length < 2) { _exibirToast('Desenho cancelado: marque pelo menos dois pontos.'); return; }
-      const coords = pontos.map(p => [p[1], p[0]]); // [lon,lat]
-      const feat = { type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: { via_bloqueada: true } };
-      _adicionarBloqueio(feat);
+    function onMapClick(e) { pontos.push([e.latlng.lat, e.latlng.lng]); atualizarPrevia(); }
+    function encerrar() {
+      _mapa?.off('click', onMapClick);
+      camadaPrevia.remove(); painel.remove();
+      _desenhoBloqueio = null;
     }
-
-    function cancel() {
-      _mapa.off('click', onMapClick);
-      finishBtn.remove(); cancelBtn.remove(); info.remove();
-      if (tempLayer) { tempLayer.remove(); tempLayer = null; }
-      _exibirToast('Desenho cancelado.');
+    function cancelarDesenho(mostrarMensagem = true) {
+      encerrar();
+      if (mostrarMensagem) _exibirToast('Desenho cancelado.');
     }
-
-    const info = document.createElement('div');
-    info.className = 'mapa-controle mapa-controle--info';
-    info.style.position = 'absolute'; info.style.top = '14px'; info.style.left = '10px';
-    info.style.zIndex = 2200; info.style.padding = '8px 10px'; info.style.background = '#fff'; info.style.borderRadius = '8px';
-    info.textContent = 'Desenho ativo — clique no mapa para adicionar pontos';
-    wrapper.appendChild(info);
-
-    const finishBtn = document.createElement('button');
-    finishBtn.className = 'mapa-controle';
-    finishBtn.textContent = 'Concluir';
-    finishBtn.style.position = 'absolute'; finishBtn.style.top = '14px'; finishBtn.style.right = '10px'; finishBtn.style.zIndex = 2200;
-    finishBtn.addEventListener('click', finish);
-    wrapper.appendChild(finishBtn);
-
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'mapa-controle';
-    cancelBtn.textContent = 'Cancelar';
-    cancelBtn.style.position = 'absolute'; cancelBtn.style.top = '56px'; cancelBtn.style.right = '10px'; cancelBtn.style.zIndex = 2200;
-    cancelBtn.addEventListener('click', cancel);
-    wrapper.appendChild(cancelBtn);
-
+    function concluir() {
+      if (pontos.length < 2) return;
+      const coords = pontos.map(([lat, lon]) => [lon, lat]);
+      encerrar();
+      _adicionarBloqueio({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: { via_bloqueada: true } });
+    }
+    _desenhoBloqueio = { cancelar: cancelarDesenho };
+    desfazer.addEventListener('click', () => { pontos.pop(); atualizarPrevia(); });
+    salvar.addEventListener('click', concluir);
+    cancelar.addEventListener('click', () => cancelarDesenho());
     _mapa.on('click', onMapClick);
+    atualizarPrevia();
+    _exibirToast('Modo de desenho ativo: marque o trecho da via bloqueada.');
   }
 
   // Expor funções globais para outros módulos
@@ -287,9 +354,7 @@
   }
 
   window.TruckwayAdicionarBloqueio = (feature) => {
-    const res = _adicionarBloqueio(feature);
-    _emitBloqueiosChanged();
-    return res;
+    return _adicionarBloqueio(feature);
   };
 
   window.TruckwayRemoverBloqueio = (idOrIdx) => {
@@ -299,7 +364,6 @@
       const idx = _bloqueios.findIndex(b => String(b.id) === String(idOrIdx));
       if (idx >= 0) res = _removerBloqueioByIndex(idx);
     }
-    _emitBloqueiosChanged();
     return res;
   };
   window.TruckwayStartDrawBloqueio = () => _startDrawBloqueio();
@@ -529,6 +593,11 @@
   // ══════════════════════════════════════════
 
   function _detectarModoNoturno() {
+    const temaSalvo = localStorage.getItem(CHAVE_TEMA_MAPA);
+    if (temaSalvo === 'noite' || temaSalvo === 'dia') {
+      _modoNoturno = temaSalvo === 'noite';
+      return;
+    }
     const preferDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
     const hora = new Date().getHours();
     _modoNoturno =  hora >= 18 || hora < 6 || preferDark;
@@ -536,6 +605,7 @@
 
   function _alternarModoNoturno() {
     _modoNoturno = !_modoNoturno;
+    try { localStorage.setItem(CHAVE_TEMA_MAPA, _modoNoturno ? 'noite' : 'dia'); } catch (e) { /* storage indisponível */ }
 
     if (_mapa && _layerTile) {
       _mapa.removeLayer(_layerTile);
@@ -571,6 +641,48 @@
     btn.style.right = '10px';
     btn.addEventListener('click', _alternarModoNoturno);
     document.querySelector('.mapa-wrapper')?.appendChild(btn);
+  }
+
+  function _adicionarGerenciadorBloqueios() {
+    const wrapper = document.querySelector('.mapa-wrapper');
+    if (!wrapper) return;
+    document.getElementById('btn-gerenciar-bloqueios')?.remove();
+    document.getElementById('painel-bloqueios')?.remove();
+    const botao = document.createElement('button');
+    botao.id = 'btn-gerenciar-bloqueios'; botao.type = 'button';
+    botao.className = 'mapa-controle mapa-controle--bloqueios';
+    const painel = document.createElement('aside');
+    painel.id = 'painel-bloqueios'; painel.className = 'painel-bloqueios'; painel.hidden = true;
+    botao.addEventListener('click', () => { painel.hidden = !painel.hidden; });
+    wrapper.append(botao, painel);
+    _atualizarPainelBloqueios();
+  }
+
+  function _atualizarPainelBloqueios() {
+    const botao = document.getElementById('btn-gerenciar-bloqueios');
+    const painel = document.getElementById('painel-bloqueios');
+    if (botao) botao.textContent = `Bloqueios (${_bloqueios.length})`;
+    if (!painel) return;
+    painel.replaceChildren();
+    const cabecalho = document.createElement('div'); cabecalho.className = 'painel-bloqueios__cabecalho';
+    const titulo = document.createElement('strong'); titulo.textContent = 'Bloqueios no mapa';
+    const fechar = document.createElement('button'); fechar.type = 'button'; fechar.textContent = '×'; fechar.title = 'Fechar';
+    fechar.addEventListener('click', () => { painel.hidden = true; });
+    cabecalho.append(titulo, fechar); painel.appendChild(cabecalho);
+    if (!_bloqueios.length) {
+      const vazio = document.createElement('p'); vazio.className = 'painel-bloqueios__vazio';
+      vazio.textContent = 'Nenhum bloqueio marcado. Use “Marcar bloqueio na rota” para adicionar um trecho.';
+      painel.appendChild(vazio); return;
+    }
+    _bloqueios.forEach((bloqueio, indice) => {
+      const item = document.createElement('div'); item.className = 'painel-bloqueios__item';
+      const texto = document.createElement('span');
+      texto.textContent = `${/Polygon/.test(bloqueio.geometry?.type || '') ? 'Área' : 'Trecho'} bloqueado ${indice + 1}`;
+      const remover = document.createElement('button');
+      remover.type = 'button'; remover.className = 'painel-bloqueios__remover'; remover.textContent = 'Remover';
+      remover.addEventListener('click', () => _removerBloqueioByIndex(indice));
+      item.append(texto, remover); painel.appendChild(item);
+    });
   }
 
   function _adicionarBotaoCentralizar() {
@@ -694,8 +806,8 @@
     Dados.pontosDeApoio.forEach((ponto) => {
       const icone = L.divIcon({
         className: '',
-        html: `<div class="pin-poi pin-poi--posto" title="${ponto.nome}">⛽</div>`,
-        iconSize: [36, 36], iconAnchor: [18, 18],
+        html: `<div class="pin-poi pin-poi--posto" title="${ponto.nome}" aria-label="Posto de apoio"><span aria-hidden="true">⛽</span></div>`,
+        iconSize: [42, 42], iconAnchor: [21, 21],
       });
       const estrelas = '★'.repeat(Math.round(ponto.avaliacao)) + '☆'.repeat(5 - Math.round(ponto.avaliacao));
       L.marker(ponto.coords, { icon: icone }).addTo(_camadaPOI).bindPopup(`
@@ -710,8 +822,8 @@
     Dados.balancas.forEach((balanca) => {
       const icone = L.divIcon({
         className: '',
-        html: `<div class="pin-poi pin-poi--balanca ${balanca.operando ? '' : 'pin-poi--inativo'}" title="${balanca.nome}">⚖️</div>`,
-        iconSize: [36, 36], iconAnchor: [18, 18],
+        html: `<div class="pin-poi pin-poi--balanca ${balanca.operando ? '' : 'pin-poi--inativo'}" title="${balanca.nome}" aria-label="Balança rodoviária"><span aria-hidden="true">⚖</span></div>`,
+        iconSize: [42, 42], iconAnchor: [21, 21],
       });
       L.marker(balanca.coords, { icon: icone }).addTo(_camadaPOI).bindPopup(`
         <div class="popup-poi">
@@ -723,6 +835,18 @@
           </span>
         </div>`);
     });
+  }
+
+  function _criarMarcadorRota(tipo, coords) {
+    const origem = tipo === 'origem';
+    const rotulo = origem ? 'Saída' : 'Chegada';
+    const icone = L.divIcon({
+      className: '',
+      html: `<div class="marcador-rota marcador-rota--${tipo}" aria-label="${rotulo}"><span>${origem ? 'S' : 'C'}</span></div>`,
+      iconSize: [44, 56], iconAnchor: [22, 52], popupAnchor: [0, -48],
+    });
+    return L.marker(coords, { icon: icone, keyboard: true, riseOnHover: true })
+      .bindTooltip(rotulo, { direction: 'top', offset: [0, -45], className: 'marcador-rota__tooltip' });
   }
 
   // Desenha a rota calculada na aba Rota, se houver
@@ -739,9 +863,14 @@
       _camadaRotaExterna.clearLayers();
 
       try {
-        L.geoJSON(estado.rotaGeoJSON, { style: { color: '#6b21a8', weight: 4, opacity: 0.9 } }).addTo(_camadaRotaExterna);
-        if (estado.origemCoords) L.circleMarker([estado.origemCoords.lat, estado.origemCoords.lon], { radius:6, color:'#0c61eb', fillColor:'#0c61eb', fillOpacity:1 }).addTo(_camadaRotaExterna);
-        if (estado.destinoCoords) L.circleMarker([estado.destinoCoords.lat, estado.destinoCoords.lon], { radius:6, color:'#16a34a', fillColor:'#16a34a', fillOpacity:1 }).addTo(_camadaRotaExterna);
+        const camadaDaRota = L.geoJSON(estado.rotaGeoJSON, {
+          style: { color: '#0c61eb', weight: 6, opacity: 0.98, lineCap: 'round', lineJoin: 'round' },
+        }).addTo(_camadaRotaExterna);
+        if (estado.origemCoords) _criarMarcadorRota('origem', [estado.origemCoords.lat, estado.origemCoords.lon]).addTo(_camadaRotaExterna);
+        if (estado.destinoCoords) _criarMarcadorRota('destino', [estado.destinoCoords.lat, estado.destinoCoords.lon]).addTo(_camadaRotaExterna);
+
+        const limites = camadaDaRota.getBounds();
+        if (limites.isValid()) _mapa.fitBounds(limites, { padding: [55, 55], animate: true });
 
         // destacar bloqueios que ainda cruzam a rota (se o servidor/rota informou)
         const bloqueiosNaRota = estado.bloqueiosNaRota || [];
@@ -832,14 +961,14 @@
     _inicializarComGeolocalizacao();
     _inicializarBusca();
     _adicionarBotaoMarcarBloqueio();
+    _adicionarGerenciadorBloqueios();
     // reage a rota calculada na aba Rota
     window.addEventListener('truckway:rota:changed', _desenharRotaExterna);
     _observarRemocao();
   }
 
   function _hookInicio() {
-    _modoNoturno = false;
-    document.querySelector('.mapa-wrapper')?.classList.remove('mapa-wrapper--noite');
+    _detectarModoNoturno();
 
     if (!document.getElementById('inicio-mapa-preview')) return;
 
