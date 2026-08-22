@@ -52,6 +52,77 @@
   transition: none;
 }
 
+/* Controles extras do mapa: ficam deliberadamente abaixo do painel de rota. */
+.rota-mapa-extra {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  z-index: 490;
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: rgba(185, 28, 28, .94);
+  color: #fff;
+  box-shadow: 0 3px 9px rgba(15, 23, 42, .24);
+  font: 700 11px/1 Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+.rota-mapa-extra:hover { background: #991b1b; }
+.rota-mapa-extra--bloqueios { top: 47px; background: rgba(15, 23, 42, .94); }
+.rota-mapa-extra--bloqueios:hover { background: #020617; }
+
+.rota-desenho-bloqueio {
+  position: absolute;
+  top: 50px;
+  right: 10px;
+  z-index: 490;
+  display: grid;
+  gap: 5px;
+  width: 205px;
+  padding: 9px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .96);
+  color: #1e293b;
+  box-shadow: 0 6px 17px rgba(15, 23, 42, .24);
+  font-size: 11px;
+}
+.rota-desenho-bloqueio span { color: #64748b; }
+.rota-desenho-bloqueio div { display: flex; gap: 4px; }
+.rota-desenho-bloqueio button {
+  flex: 1; border: 0; border-radius: 6px; padding: 6px 3px;
+  background: #0c61eb; color: #fff; font: 700 10px/1 Arial, Helvetica, sans-serif; cursor: pointer;
+}
+.rota-desenho-bloqueio button[data-acao="cancelar"] { background: #64748b; }
+.rota-desenho-bloqueio button:disabled { opacity: .45; cursor: not-allowed; }
+
+.rota-painel-bloqueios {
+  position: absolute;
+  top: 84px;
+  right: 10px;
+  z-index: 490;
+  display: grid;
+  gap: 7px;
+  width: 220px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .97);
+  color: #1e293b;
+  box-shadow: 0 6px 17px rgba(15, 23, 42, .24);
+  font-size: 11px;
+}
+.rota-painel-bloqueios[hidden] { display: none; }
+.rota-painel-bloqueios > span { color: #64748b; }
+.rota-painel-bloqueios > div {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 7px; border-top: 1px solid #e2e8f0;
+}
+.rota-painel-bloqueios button {
+  border: 0; border-radius: 5px; padding: 5px 7px;
+  background: #dc2626; color: #fff; font: 700 10px/1 Arial, Helvetica, sans-serif; cursor: pointer;
+}
+
 .rota-painel--expandido {
   max-height: 100%;
   border-radius: 0;
@@ -493,6 +564,11 @@
 .rota-resultado__hgv--combustivel { background: #fff7ed; color: #92400e; }
 
 .rota-wrapper--noite #rota-mapa-container { background: #1e293b; }
+.rota-wrapper--noite .rota-desenho-bloqueio { background: rgba(23, 32, 51, .97); color: #f1f5f9; }
+.rota-wrapper--noite .rota-desenho-bloqueio span { color: #aab8cc; }
+.rota-wrapper--noite .rota-painel-bloqueios { background: rgba(23, 32, 51, .97); color: #f1f5f9; }
+.rota-wrapper--noite .rota-painel-bloqueios > span { color: #aab8cc; }
+.rota-wrapper--noite .rota-painel-bloqueios > div { border-color: #3a4a63; }
 .rota-wrapper--noite .rota-painel { background: #172033; color: #e2e8f0; box-shadow: 0 -4px 30px rgba(0,0,0,.52); }
 .rota-wrapper--noite .rota-painel__titulo,
 .rota-wrapper--noite .veiculo-seletor__cabecalho,

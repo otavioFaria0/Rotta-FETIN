@@ -15,6 +15,7 @@
   let _mapa             = null;
   let _camadaRota       = null;
   let _layerTileRota    = null;
+  let _desenhoBloqueioRota = null;
   let _origemCoords     = null;
   let _destinoCoords    = null;
 
@@ -84,6 +85,7 @@
       console.log('[Rota] recebeu truckway:bloqueios:changed', e && e.detail && e.detail.geojson?.features?.length);
       // redesenha os bloqueios no mapa de rota
       _desenharBloqueiosRota();
+      _atualizarPainelBloqueiosRota();
       _versaoCalculo++;
       const estadoAtual = window.TruckwayEstado;
       const bloqueiosAtuais = e?.detail?.geojson?.features || _obterBloqueiosAtuais();
@@ -167,6 +169,7 @@
   }
 
   function _destruirMapa() {
+    _desenhoBloqueioRota?.cancelar(false);
     if (_bloqInterval) {
       clearInterval(_bloqInterval);
       _bloqInterval = null;
@@ -536,6 +539,122 @@
     const t = ((x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3)) / d;
     const u = ((x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1)) / d;
     return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+  }
+
+  function _adicionarBloqueioDaRota(coordenadas) {
+    if (!Array.isArray(coordenadas) || coordenadas.length < 2) return false;
+    const feature = { type: 'Feature', geometry: { type: 'LineString', coordinates: coordenadas }, properties: { via_bloqueada: true } };
+    if (typeof window.TruckwayAdicionarBloqueio === 'function') return window.TruckwayAdicionarBloqueio(feature);
+    try {
+      const bloqueios = _obterBloqueiosAtuais();
+      bloqueios.push({ ...feature, id: `bloqueio-${Date.now()}` });
+      localStorage.setItem('truckway_bloqueios', JSON.stringify(bloqueios));
+      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: bloqueios };
+      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', { detail: { geojson: window.TruckwayBloqueiosGeoJSON } }));
+      return true;
+    } catch (erro) {
+      console.warn('[Rota] não foi possível salvar o bloqueio', erro);
+      return false;
+    }
+  }
+
+  function _adicionarControlesBloqueioRota() {
+    const wrapper = document.querySelector('.rota-wrapper');
+    if (!wrapper || document.getElementById('btn-rota-marcar-bloqueio')) return;
+    const botao = document.createElement('button');
+    botao.id = 'btn-rota-marcar-bloqueio';
+    botao.type = 'button';
+    botao.className = 'rota-mapa-extra';
+    botao.textContent = '⊘ Marcar bloqueio';
+    botao.title = 'Marcar trecho bloqueado nesta rota';
+    botao.addEventListener('click', _iniciarDesenhoBloqueioRota);
+    const gerenciar = document.createElement('button');
+    gerenciar.id = 'btn-rota-gerenciar-bloqueios';
+    gerenciar.type = 'button';
+    gerenciar.className = 'rota-mapa-extra rota-mapa-extra--bloqueios';
+    gerenciar.addEventListener('click', () => {
+      const painel = document.getElementById('rota-painel-bloqueios');
+      if (painel) painel.hidden = !painel.hidden;
+    });
+    const painel = document.createElement('aside');
+    painel.id = 'rota-painel-bloqueios';
+    painel.className = 'rota-painel-bloqueios';
+    painel.hidden = true;
+    wrapper.append(botao, gerenciar, painel);
+    _atualizarPainelBloqueiosRota();
+  }
+
+  function _atualizarPainelBloqueiosRota() {
+    const botao = document.getElementById('btn-rota-gerenciar-bloqueios');
+    const painel = document.getElementById('rota-painel-bloqueios');
+    const bloqueios = _obterBloqueiosAtuais();
+    if (botao) botao.textContent = `Bloqueios (${bloqueios.length})`;
+    if (!painel) return;
+    painel.replaceChildren();
+    const titulo = document.createElement('strong'); titulo.textContent = 'Bloqueios existentes';
+    painel.appendChild(titulo);
+    if (!bloqueios.length) {
+      const vazio = document.createElement('span'); vazio.textContent = 'Nenhum bloqueio marcado.';
+      painel.appendChild(vazio); return;
+    }
+    bloqueios.forEach((bloqueio, indice) => {
+      const item = document.createElement('div');
+      const nome = document.createElement('span');
+      nome.textContent = `${/Polygon/.test(bloqueio.geometry?.type || '') ? 'Área' : 'Trecho'} bloqueado ${indice + 1}`;
+      const remover = document.createElement('button'); remover.type = 'button'; remover.textContent = 'Remover';
+      remover.addEventListener('click', () => _removerBloqueioDaRota(indice));
+      item.append(nome, remover); painel.appendChild(item);
+    });
+  }
+
+  function _removerBloqueioDaRota(indice) {
+    try {
+      const salvos = JSON.parse(localStorage.getItem('truckway_bloqueios') || '[]');
+      if (!Array.isArray(salvos) || indice < 0 || indice >= salvos.length) return;
+      salvos.splice(indice, 1);
+      localStorage.setItem('truckway_bloqueios', JSON.stringify(salvos));
+      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: salvos };
+      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', { detail: { geojson: window.TruckwayBloqueiosGeoJSON } }));
+      window.TruckwayShowToast?.('Bloqueio removido.');
+    } catch (erro) { console.warn('[Rota] não foi possível remover o bloqueio', erro); }
+  }
+
+  function _iniciarDesenhoBloqueioRota() {
+    if (!_mapa) return;
+    _desenhoBloqueioRota?.cancelar(false);
+    const wrapper = document.querySelector('.rota-wrapper');
+    if (!wrapper) return;
+    const pontos = [];
+    const previa = L.layerGroup().addTo(_mapa);
+    const painel = document.createElement('div');
+    painel.className = 'rota-desenho-bloqueio';
+    painel.innerHTML = '<strong>Bloqueio</strong><span>Toque na via para marcar o trecho.</span><div><button type="button" data-acao="desfazer">Desfazer</button><button type="button" data-acao="salvar" disabled>Salvar</button><button type="button" data-acao="cancelar">Cancelar</button></div>';
+    wrapper.appendChild(painel);
+    const texto = painel.querySelector('span');
+    const desfazer = painel.querySelector('[data-acao="desfazer"]');
+    const salvar = painel.querySelector('[data-acao="salvar"]');
+
+    function atualizar() {
+      previa.clearLayers();
+      pontos.forEach((ponto) => L.circleMarker(ponto, { radius: 4, color: '#b91c1c', fillColor: '#fff', fillOpacity: 1, weight: 2 }).addTo(previa));
+      if (pontos.length > 1) L.polyline(pontos, { color: '#dc2626', weight: 4, dashArray: '7 7' }).addTo(previa);
+      texto.textContent = pontos.length ? `${pontos.length} ponto${pontos.length > 1 ? 's' : ''} marcado${pontos.length > 1 ? 's' : ''}.` : 'Toque na via para marcar o trecho.';
+      desfazer.disabled = !pontos.length; salvar.disabled = pontos.length < 2;
+    }
+    function aoClicarMapa(e) { pontos.push([e.latlng.lat, e.latlng.lng]); atualizar(); }
+    function encerrar() { _mapa?.off('click', aoClicarMapa); previa.remove(); painel.remove(); _desenhoBloqueioRota = null; }
+    function cancelar(mostrar = true) { encerrar(); if (mostrar) window.TruckwayShowToast?.('Marcação de bloqueio cancelada.'); }
+    function concluir() {
+      if (pontos.length < 2) return;
+      const salvo = _adicionarBloqueioDaRota(pontos.map(([lat, lon]) => [lon, lat]));
+      encerrar();
+      if (salvo) window.TruckwayShowToast?.('Bloqueio salvo. Recalculando rota segura…', 3000);
+    }
+    _desenhoBloqueioRota = { cancelar };
+    desfazer.addEventListener('click', () => { pontos.pop(); atualizar(); });
+    salvar.addEventListener('click', concluir);
+    painel.querySelector('[data-acao="cancelar"]').addEventListener('click', () => cancelar());
+    _mapa.on('click', aoClicarMapa); atualizar();
   }
 
   function _temaNoturnoRota() {
@@ -1481,6 +1600,7 @@
 
   function _hookRota() {
     _inicializarMapa();
+    _adicionarControlesBloqueioRota();
     // desenha bloqueios existentes e atualiza periodicamente
     try { _desenharBloqueiosRota(); } catch(e){}
     _bloqInterval = setInterval(() => { try { _desenharBloqueiosRota(); } catch(e){} }, 2000);
