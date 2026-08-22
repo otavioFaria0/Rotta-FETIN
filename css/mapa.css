@@ -140,6 +140,86 @@
   padding: 0;
 }
 
+.mapa-controle--bloqueios {
+  top: 152px;
+  background: #b91c1c;
+}
+
+.mapa-controle--bloqueios:hover { background: #991b1b; }
+
+.painel-bloqueios {
+  position: absolute;
+  top: 198px;
+  right: 10px;
+  z-index: 1200;
+  width: min(300px, calc(100vw - 20px));
+  max-height: min(420px, calc(100% - 220px));
+  overflow: auto;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+}
+
+.painel-bloqueios__cabecalho,
+.painel-bloqueios__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.painel-bloqueios__cabecalho { margin-bottom: 10px; }
+.painel-bloqueios__cabecalho button {
+  border: 0; background: transparent; color: #475569; font-size: 24px; line-height: 1; cursor: pointer;
+}
+.painel-bloqueios__item {
+  padding: 10px 0;
+  border-top: 1px solid #e2e8f0;
+  font-size: 13px;
+}
+.painel-bloqueios__remover,
+.popup-bloqueio__remover {
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: #dc2626;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.painel-bloqueios__remover:hover,
+.popup-bloqueio__remover:hover { background: #b91c1c; }
+.painel-bloqueios__vazio { margin: 0; color: #64748b; font-size: 13px; line-height: 1.45; }
+
+.popup-bloqueio { display: grid; gap: 8px; min-width: 205px; }
+.popup-bloqueio span { color: #64748b; font-size: 12px; }
+
+.mapa-desenho {
+  position: absolute;
+  top: 74px;
+  left: 10px;
+  z-index: 2200;
+  display: grid;
+  gap: 6px;
+  width: min(330px, calc(100vw - 20px));
+  padding: 13px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+  color: #0f172a;
+}
+.mapa-desenho span { color: #475569; font-size: 12px; }
+.mapa-desenho__acoes { display: flex; gap: 7px; margin-top: 3px; }
+.mapa-desenho__acoes button {
+  flex: 1; border: 0; border-radius: 7px; padding: 8px 6px; cursor: pointer;
+  color: #fff; background: #0c61eb; font: inherit; font-size: 12px; font-weight: 700;
+}
+.mapa-desenho__acoes button[data-acao="cancelar"] { background: #64748b; }
+.mapa-desenho__acoes button:disabled { opacity: .45; cursor: not-allowed; }
+.mapa-desenho__numero { border: 0; border-radius: 99px; color: #fff; background: #b91c1c; font-weight: 700; }
+
 /* ─────────────────────────────────────────
    Overlay de carregamento
 ───────────────────────────────────────── */
@@ -270,25 +350,73 @@
   color: #93c5fd;
 }
 
+.mapa-wrapper--noite .painel-bloqueios,
+.mapa-wrapper--noite .mapa-desenho {
+  background: rgba(30, 41, 59, 0.97);
+  color: #e2e8f0;
+}
+.mapa-wrapper--noite .painel-bloqueios__item { border-color: rgba(148, 163, 184, 0.24); }
+.mapa-wrapper--noite .painel-bloqueios__vazio,
+.mapa-wrapper--noite .mapa-desenho span { color: #cbd5e1; }
+
 /* ─────────────────────────────────────────
    Pins de POI
 ───────────────────────────────────────── */
 .pin-poi {
-  width: 36px; height: 36px;
+  width: 42px; height: 42px;
   border-radius: 50%;
-  border: 2.5px solid #fff;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  border: 3px solid #fff;
+  box-shadow: 0 4px 11px rgba(15, 23, 42, 0.28);
   display: flex; align-items: center; justify-content: center;
-  font-size: 1.1rem;
+  font-size: 1.28rem;
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.pin-poi:hover { transform: scale(1.15); }
+.pin-poi span { display: block; line-height: 1; filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.18)); }
+.pin-poi:hover { transform: scale(1.14); box-shadow: 0 6px 15px rgba(15, 23, 42, 0.38); }
 
-.pin-poi--posto   { background: #fff7ed; }
-.pin-poi--balanca { background: #f0f9ff; }
-.pin-poi--inativo { opacity: 0.5; filter: grayscale(1); }
+.pin-poi--posto   { background: linear-gradient(145deg, #fff7ed, #fed7aa); }
+.pin-poi--balanca { background: linear-gradient(145deg, #eff6ff, #bfdbfe); color: #0f3f84; }
+.pin-poi--inativo { opacity: 0.52; filter: grayscale(0.8); }
+
+.mapa-wrapper--noite .pin-poi {
+  border-color: #0f172a;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(226, 232, 240, 0.16);
+}
+.mapa-wrapper--noite .pin-poi--posto { background: linear-gradient(145deg, #f59e0b, #b45309); }
+.mapa-wrapper--noite .pin-poi--balanca { background: linear-gradient(145deg, #38bdf8, #1d4ed8); color: #eff6ff; }
+.mapa-wrapper--noite .pin-poi span { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.48)); }
+
+/* Marcadores de início e fim da rota: a ponta indica a coordenada exata. */
+.marcador-rota {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.42);
+  transform: rotate(-45deg);
+}
+.marcador-rota span { transform: rotate(45deg); }
+.marcador-rota--origem { background: #0c61eb; }
+.marcador-rota--destino { background: #16a34a; }
+.marcador-rota__tooltip {
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 7px;
+  background: #0f172a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: none;
+}
+.marcador-rota__tooltip::before { border-top-color: #0f172a; }
 
 /* ─────────────────────────────────────────
    Popups dos POIs
