@@ -25,6 +25,8 @@ source = source.replace(/\}\)\(\);\s*$/, `
     paraAvoidPolygons: _bloqueiosParaAvoidPolygons,
     osrm: _chamarOSRM,
     reroute: _tentarRerouteHeuristico,
+    estimarDuracao: _estimarDuracaoRealista,
+    definirVeiculo(tipo) { _veiculoAtivo = tipo; },
     calcular: _onCalcular,
     definirPontos(origem, destino) { _origemCoords = origem; _destinoCoords = destino; }
   };
@@ -60,6 +62,15 @@ const avoidPolygons = window.__rotaTest.paraAvoidPolygons([linhaCruzada], 100);
 assert.equal(avoidPolygons.type, 'MultiPolygon');
 assert.ok(avoidPolygons.coordinates[0][0].length >= 5);
 console.log('OK: detecção de linhas, áreas e buffer de segurança.');
+
+// A duração exibida deve considerar o veículo, mesmo quando a API fornece a
+// mesma duração-base para perfis HGV.
+window.__rotaTest.definirVeiculo('toco');
+const duracaoToco = window.__rotaTest.estimarDuracao(110000, 7200);
+window.__rotaTest.definirVeiculo('rodotrem');
+const duracaoRodotrem = window.__rotaTest.estimarDuracao(110000, 7200);
+assert.ok(duracaoRodotrem > duracaoToco);
+console.log('OK: estimativa de duração varia conforme a composição do veículo.');
 
 if (process.env.ROTA_INTEGRATION === '1') {
   (async () => {

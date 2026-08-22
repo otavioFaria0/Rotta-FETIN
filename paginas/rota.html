@@ -9,7 +9,13 @@
     <!-- Cabeçalho com alça de arraste -->
     <div class="rota-painel__cabecalho">
       <button id="rota-painel-alca" class="rota-painel__alca" type="button" aria-label="Minimizar painel de rota" aria-expanded="true"></button>
-      <span class="rota-painel__titulo">Planejar rota</span>
+      <div class="rota-painel__linha-titulo">
+        <span class="rota-painel__titulo">Planejar rota</span>
+        <div class="rota-painel__acoes">
+          <button id="btn-rota-tema" class="rota-painel__acao" type="button" aria-label="Alternar tema do mapa">☾</button>
+          <button id="btn-rota-painel-expandir" class="rota-painel__acao" type="button" aria-label="Expandir painel">⤢</button>
+        </div>
+      </div>
       <span class="rota-painel__status">Clique ou arraste para baixo para minimizar</span>
     </div>
 
@@ -66,42 +72,45 @@
 
       </div>
 
-      <!-- Chips de veículo -->
+      <!-- Veículo e restrições enviadas ao roteador -->
+      <div class="veiculo-seletor__cabecalho">
+        <strong>Veículo</strong><span id="veiculo-restricoes">Toco · PBT 16 t · 4,4 m</span>
+      </div>
       <div class="veiculo-chips" role="radiogroup" aria-label="Tipo de veículo">
         <button class="veiculo-chip veiculo-chip--ativo" type="button" data-veiculo="toco"
           data-peso="16" data-altura="4.4" data-largura="2.6" data-comprimento="14.0">
           <span class="veiculo-chip__nome">Toco</span>
-          <span class="veiculo-chip__sub">16 t</span>
+          <span class="veiculo-chip__sub">PBT 16 t · 14 m</span>
         </button>
         <button class="veiculo-chip" type="button" data-veiculo="truck"
           data-peso="23" data-altura="4.4" data-largura="2.6" data-comprimento="14.0">
           <span class="veiculo-chip__nome">Truck</span>
-          <span class="veiculo-chip__sub">23 t</span>
+          <span class="veiculo-chip__sub">PBT 23 t · 14 m</span>
         </button>
         <button class="veiculo-chip" type="button" data-veiculo="carreta"
           data-peso="41.5" data-altura="4.4" data-largura="2.6" data-comprimento="18.6">
           <span class="veiculo-chip__nome">Carreta</span>
-          <span class="veiculo-chip__sub">41,5 t</span>
+          <span class="veiculo-chip__sub">PBT 41,5 t · 18,6 m</span>
         </button>
         <button class="veiculo-chip" type="button" data-veiculo="bitrem"
           data-peso="57" data-altura="4.4" data-largura="2.6" data-comprimento="19.8">
           <span class="veiculo-chip__nome">Bitrem</span>
-          <span class="veiculo-chip__sub">57 t</span>
+          <span class="veiculo-chip__sub">PBT 57 t · 19,8 m</span>
         </button>
         <button class="veiculo-chip" type="button" data-veiculo="rodotrem"
           data-peso="74" data-altura="4.4" data-largura="2.6" data-comprimento="25.0">
           <span class="veiculo-chip__nome">Rodotrem</span>
-          <span class="veiculo-chip__sub">74 t</span>
+          <span class="veiculo-chip__sub">PBT 74 t · 25 m</span>
         </button>
         <button class="veiculo-chip" type="button" data-veiculo="vuc"
           data-peso="6" data-altura="3.8" data-largura="2.2" data-comprimento="7.0">
           <span class="veiculo-chip__nome">VUC</span>
-          <span class="veiculo-chip__sub">6 t</span>
+          <span class="veiculo-chip__sub">PBT 6 t · 7 m</span>
         </button>
         <button class="veiculo-chip" type="button" data-veiculo="mini"
           data-peso="5" data-altura="3.2" data-largura="2.1" data-comprimento="6.0">
           <span class="veiculo-chip__nome">Mini</span>
-          <span class="veiculo-chip__sub">5 t</span>
+          <span class="veiculo-chip__sub">PBT 5 t · 6 m</span>
         </button>
       </div>
 
@@ -150,11 +159,11 @@
       <div id="resultado-waypoints" class="rota-resultado__trecho" style="flex-wrap:wrap;gap:4px;" hidden></div>
 
       <!-- Estimativa de combustível -->
-      <div id="resultado-combustivel" class="rota-resultado__hgv" style="background:#fff7ed;color:#92400e;">
+      <div id="resultado-combustivel" class="rota-resultado__hgv rota-resultado__hgv--combustivel">
         ⛽ —
       </div>
 
-      <div class="rota-resultado__hgv">
+      <div id="resultado-restricoes" class="rota-resultado__hgv">
         ✅ Rota aprovada para caminhão pesado — restrições de peso, altura, largura e comprimento aplicadas
       </div>
 

@@ -14,6 +14,7 @@
   // ── Estado ──────────────────────────────────────────────────────────
   let _mapa             = null;
   let _camadaRota       = null;
+  let _layerTileRota    = null;
   let _origemCoords     = null;
   let _destinoCoords    = null;
 
@@ -37,6 +38,11 @@
     rodotrem:  52,
     vuc:       15,
     mini:      12,
+  };
+  // Velocidade operacional média (km/h): considera limites típicos, peso,
+  // paradas e desempenho de cada composição. É aplicada ao resumo exibido.
+  const VELOCIDADE_MEDIA_VEICULO = {
+    mini: 68, vuc: 64, toco: 59, truck: 55, carreta: 51, bitrem: 47, rodotrem: 44,
   };
   let _veiculoAtivo = 'toco';
 
@@ -111,12 +117,12 @@
       attributionControl: true,
     }).setView([-15.78, -47.93], 5);
 
-    L.control.zoom({ position: 'bottomright' }).addTo(_mapa);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    _layerTileRota = L.tileLayer(_temaNoturnoRota() ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 19,
+      opacity: _temaNoturnoRota() ? 0.92 : 1,
     }).addTo(_mapa);
+    _aplicarTemaRota();
 
     _camadaRota = L.layerGroup().addTo(_mapa);
     // camada para desenhar bloqueios salvos
@@ -165,7 +171,7 @@
       clearInterval(_bloqInterval);
       _bloqInterval = null;
     }
-    if (_mapa) { _mapa.remove(); _mapa = null; _camadaRota = null; _camadaBloqueiosRota = null; }
+    if (_mapa) { _mapa.remove(); _mapa = null; _camadaRota = null; _camadaBloqueiosRota = null; _layerTileRota = null; }
     _pararNavegacao();
   }
 
@@ -531,6 +537,31 @@
     return t >= 0 && t <= 1 && u >= 0 && u <= 1;
   }
 
+  function _temaNoturnoRota() {
+    try { return localStorage.getItem('truckway_tema_mapa') === 'noite'; } catch (_) { return false; }
+  }
+
+  function _aplicarTemaRota() {
+    const noturno = _temaNoturnoRota();
+    document.querySelector('.rota-wrapper')?.classList.toggle('rota-wrapper--noite', noturno);
+    const botao = document.getElementById('btn-rota-tema');
+    if (botao) {
+      botao.textContent = noturno ? '☀' : '☾';
+      botao.title = noturno ? 'Usar tema claro' : 'Usar tema escuro';
+    }
+    if (!_mapa || !_layerTileRota) return;
+    _mapa.removeLayer(_layerTileRota);
+    _layerTileRota = L.tileLayer(noturno ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19, opacity: noturno ? 0.92 : 1,
+    }).addTo(_mapa);
+    _layerTileRota.setZIndex(0);
+  }
+
+  function _alternarTemaRota() {
+    try { localStorage.setItem('truckway_tema_mapa', _temaNoturnoRota() ? 'dia' : 'noite'); } catch (_) { return; }
+    _aplicarTemaRota();
+  }
+
   function _pontoDentroDoAnel(lon, lat, anel) {
     let dentro = false;
     for (let i = 0, j = anel.length - 1; i < anel.length; j = i++) {
@@ -829,7 +860,8 @@
           vehicle_type: 'hgv',
           profile_params: {
             restrictions: {
-              weight: parseFloat(dim.peso),
+              // ORS recebe toneladas métricas do PBT do veículo selecionado.
+              weight: Number(dim.peso),
               height: parseFloat(dim.altura),
               width:  parseFloat(dim.largura),
               length: parseFloat(dim.comprimento),
@@ -840,6 +872,7 @@
         instructions_format: 'text',
         language: 'pt',
       };
+      console.info('[Truckway/Rota] Restrições HGV enviadas', body.options.profile_params.restrictions);
 
       if (avoidFeatures?.type && Array.isArray(avoidFeatures.coordinates)) {
         body.options.avoid_polygons = avoidFeatures;
@@ -954,7 +987,10 @@
 
       const feature = rotaFinal.features[0];
       if (versaoDesteCalculo !== _versaoCalculo) return;
-      const resumo = feature.properties.summary;
+      const resumo = {
+        ...feature.properties.summary,
+        duration: _estimarDuracaoRealista(feature.properties.summary.distance, feature.properties.summary.duration),
+      };
 
       _instrucoes = [];
       const segmentos = feature.properties.segments || [];
@@ -1022,8 +1058,7 @@
     const btnNav = document.getElementById('btn-iniciar-nav');
     if (btnNav) {
       btnNav.textContent = '⏹ Parar Navegação';
-      btnNav.removeEventListener('click', _iniciarNavegacao);
-      btnNav.addEventListener('click', _pararNavegacao);
+      btnNav.onclick = _pararNavegacao;
     }
 
     _mostrarPainelNavegacao();
@@ -1047,8 +1082,7 @@
     const btnNav = document.getElementById('btn-iniciar-nav');
     if (btnNav) {
       btnNav.textContent = '🧭 Iniciar Navegação';
-      btnNav.removeEventListener('click', _pararNavegacao);
-      btnNav.addEventListener('click', _iniciarNavegacao);
+      btnNav.onclick = _iniciarNavegacao;
     }
   }
 
@@ -1086,7 +1120,7 @@
 
       document.querySelector('.rota-wrapper')?.appendChild(painel);
 
-      document.getElementById('btn-parar-nav')?.addEventListener('click', _pararNavegacao);
+      document.getElementById('btn-parar-nav').onclick = _pararNavegacao;
     }
 
     painel.hidden = false;
@@ -1142,6 +1176,7 @@
   // ══════════════════════════════════════════
 
   let _painelMinimizado = false;
+  let _painelExpandido = false;
 
   function _setPainelMinimizado(ativo) {
     const painel = document.querySelector('.rota-painel');
@@ -1155,7 +1190,9 @@
 
     painel.style.removeProperty('--rota-painel-offset');
     _painelMinimizado = Boolean(ativo);
+    _painelExpandido = false;
     painel.classList.toggle('rota-painel--minimizado', _painelMinimizado);
+    painel.classList.remove('rota-painel--expandido');
     alca.setAttribute('aria-label', _painelMinimizado ? 'Expandir painel de rota' : 'Minimizar painel de rota');
     alca.setAttribute('aria-expanded', String(!_painelMinimizado));
     if (status) {
@@ -1169,23 +1206,32 @@
     _setPainelMinimizado(!_painelMinimizado);
   }
 
+  function _setPainelExpandido(ativo) {
+    const painel = document.querySelector('.rota-painel');
+    const status = document.querySelector('.rota-painel__status');
+    const botao = document.getElementById('btn-rota-painel-expandir');
+    if (!painel) return;
+    _painelExpandido = Boolean(ativo);
+    _painelMinimizado = false;
+    painel.style.removeProperty('--rota-painel-offset');
+    painel.classList.remove('rota-painel--minimizado');
+    painel.classList.toggle('rota-painel--expandido', _painelExpandido);
+    if (status) status.textContent = _painelExpandido ? 'Tela completa — arraste para baixo para voltar' : 'Arraste para cima para ver mais detalhes';
+    if (botao) {
+      botao.textContent = _painelExpandido ? '⤡' : '⤢';
+      botao.setAttribute('aria-label', _painelExpandido ? 'Voltar ao tamanho normal' : 'Expandir painel para tela completa');
+    }
+  }
+
   function _inicializarPainelMinimizado() {
     const painel = document.querySelector('.rota-painel');
     const alca = document.getElementById('rota-painel-alca');
+    const cabecalho = painel?.querySelector('.rota-painel__cabecalho');
     if (!painel || !alca) return;
 
     let ativo = false;
     let arrastou = false;
     let inicioY = 0;
-    let inicioOffset = 0;
-    let maxOffset = 0;
-
-    function atualizarOffset(deltaY) {
-      const offset = Math.max(0, Math.min(inicioOffset + deltaY, maxOffset));
-      painel.style.setProperty('--rota-painel-offset', `${offset}px`);
-      return offset;
-    }
-
     alca.addEventListener('click', (evento) => {
       if (arrastou) {
         evento.preventDefault();
@@ -1200,44 +1246,45 @@
       _alternarPainelMinimizado();
     });
 
-    alca.addEventListener('pointerdown', (evento) => {
+    const areaArraste = cabecalho || alca;
+    areaArraste.addEventListener('pointerdown', (evento) => {
+      if (evento.target.closest('button') && evento.target !== alca) return;
       ativo = true;
       arrastou = false;
       inicioY = evento.clientY;
-      const alturaExpandida = Number(painel.dataset.alturaExpandida) || painel.scrollHeight;
-      maxOffset = Math.max(0, alturaExpandida - 94);
-      inicioOffset = _painelMinimizado ? maxOffset : 0;
       painel.classList.add('rota-painel--dragging');
-      alca.setPointerCapture(evento.pointerId);
+      areaArraste.setPointerCapture(evento.pointerId);
     });
 
-    alca.addEventListener('pointermove', (evento) => {
+    areaArraste.addEventListener('pointermove', (evento) => {
       if (!ativo) return;
       const delta = evento.clientY - inicioY;
       if (Math.abs(delta) < 8) return;
       arrastou = true;
-      atualizarOffset(delta);
     });
 
-    alca.addEventListener('pointerup', (evento) => {
+    areaArraste.addEventListener('pointerup', (evento) => {
       if (!ativo) return;
       ativo = false;
       const delta = evento.clientY - inicioY;
-      const offset = atualizarOffset(delta);
-      const deveMinimizar = offset > maxOffset * 0.45;
-      _setPainelMinimizado(deveMinimizar);
+      if (delta <= -45) {
+        if (_painelMinimizado) _setPainelExpandido(false);
+        else _setPainelExpandido(true);
+      } else if (delta >= 45) {
+        if (_painelExpandido) _setPainelExpandido(false);
+        else _setPainelMinimizado(true);
+      }
       painel.classList.remove('rota-painel--dragging');
-      alca.releasePointerCapture(evento.pointerId);
+      if (areaArraste.hasPointerCapture?.(evento.pointerId)) areaArraste.releasePointerCapture(evento.pointerId);
     });
 
-    alca.addEventListener('pointercancel', () => {
+    areaArraste.addEventListener('pointercancel', () => {
       ativo = false;
-      painel.style.removeProperty('--rota-painel-offset');
-      _setPainelMinimizado(_painelMinimizado);
       painel.classList.remove('rota-painel--dragging');
     });
 
-    _setPainelMinimizado(false);
+    document.getElementById('btn-rota-painel-expandir')?.addEventListener('click', () => _setPainelExpandido(!_painelExpandido));
+    _setPainelExpandido(false);
   }
 
 
@@ -1257,9 +1304,20 @@
           largura:     chip.dataset.largura,
           comprimento: chip.dataset.comprimento,
         };
+        _atualizarResumoVeiculo();
         if (_origemCoords && _destinoCoords) _debouncedRecalcular();
       });
     });
+    _atualizarResumoVeiculo();
+  }
+
+  function _atualizarResumoVeiculo() {
+    const peso = Number(_dimAtual.peso).toLocaleString('pt-BR');
+    const restricoes = `PBT ${peso} t · ${_dimAtual.altura} m alt. · ${_dimAtual.largura} m larg. · ${_dimAtual.comprimento} m comp.`;
+    const resumo = document.getElementById('veiculo-restricoes');
+    if (resumo) resumo.textContent = `${_veiculoAtivo.toUpperCase()} · ${restricoes}`;
+    const resultado = document.getElementById('resultado-restricoes');
+    if (resultado) resultado.textContent = `✓ Perfil HGV configurado para o roteador: ${restricoes}`;
   }
 
 
@@ -1317,6 +1375,15 @@
     return litros.toFixed(0);
   }
 
+  function _estimarDuracaoRealista(distanciaM, duracaoRoteador = 0) {
+    const velocidade = VELOCIDADE_MEDIA_VEICULO[_veiculoAtivo] || 55;
+    const duracaoOperacional = (distanciaM / 1000 / velocidade) * 3600;
+    // A duração HGV retornada pelo serviço é ajustada a partir da referência
+    // operacional de 55 km/h: composições mais pesadas levam mais tempo.
+    const duracaoAjustada = (Number(duracaoRoteador) || 0) * (55 / velocidade);
+    return Math.ceil(Math.max(duracaoOperacional, duracaoAjustada));
+  }
+
   function _mostrarResultado(resumo) {
     const form      = document.getElementById('rota-form');
     const resultado = document.getElementById('rota-resultado');
@@ -1334,8 +1401,11 @@
     const litros = _estimarCombustivel(resumo.distance);
     const elComb = document.getElementById('resultado-combustivel');
     if (elComb) {
-      elComb.textContent = `⛽ Estimativa: ~${litros} L de diesel`;
+      const consumo = CONSUMO_VEICULO[_veiculoAtivo] || 35;
+      const velocidade = VELOCIDADE_MEDIA_VEICULO[_veiculoAtivo] || 55;
+      elComb.textContent = `⛽ Estimativa: ~${litros} L de diesel (${consumo} L/100 km · média ${velocidade} km/h)`;
     }
+    _atualizarResumoVeiculo();
 
     // Waypoints no resultado
     const elWPs = document.getElementById('resultado-waypoints');
@@ -1442,7 +1512,9 @@
     document.getElementById('btn-nova-rota')?.addEventListener('click', _voltarParaForm);
 
     // Iniciar / parar navegação
-    document.getElementById('btn-iniciar-nav')?.addEventListener('click', _iniciarNavegacao);
+    const botaoNavegacao = document.getElementById('btn-iniciar-nav');
+    if (botaoNavegacao) botaoNavegacao.onclick = _iniciarNavegacao;
+    document.getElementById('btn-rota-tema')?.addEventListener('click', _alternarTemaRota);
     document.getElementById('btn-nav-anterior')?.addEventListener('click', _voltarInstrucao);
     document.getElementById('btn-nav-proximo')?.addEventListener('click', _avancarInstrucao);
 

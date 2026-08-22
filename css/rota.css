@@ -52,6 +52,11 @@
   transition: none;
 }
 
+.rota-painel--expandido {
+  max-height: 100%;
+  border-radius: 0;
+}
+
 .rota-painel::-webkit-scrollbar { display: none; }
 
 /* Alça de arraste (visual) */
@@ -81,6 +86,20 @@
   gap: 4px;
   padding: 6px 0 0;
 }
+.rota-painel__linha-titulo {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rota-painel__acoes { display: flex; gap: 4px; }
+.rota-painel__acao {
+  width: 30px; height: 30px;
+  border: 0; border-radius: 8px;
+  background: #f1f5f9; color: #334155;
+  cursor: pointer; font: inherit; font-size: 16px;
+}
+.rota-painel__acao:hover { background: #dbeafe; color: var(--cor-primaria); }
 .rota-painel__titulo {
   font-size: 0.75rem;
   font-weight: 700;
@@ -261,24 +280,24 @@
    CHIPS DE VEÍCULO
 ══════════════════════════════════════════ */
 .veiculo-chips {
-  display: flex;
-  gap: 0.4rem;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
 }
 
-.veiculo-chips::-webkit-scrollbar { display: none; }
+.veiculo-seletor__cabecalho {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  color: var(--cor-texto-escuro); font-size: 0.83rem;
+}
+.veiculo-seletor__cabecalho span { color: var(--cor-texto-secundario); font-size: 0.7rem; text-align: right; }
 
 .veiculo-chip {
-  flex-shrink: 0;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--cor-borda);
-  border-radius: 10px;
+  flex-direction: column; align-items: flex-start;
+  gap: 3px; min-width: 0;
+  padding: 0.55rem 0.65rem;
+  border: 1.5px solid var(--cor-borda);
+  border-radius: 9px;
   background: #f9fafb;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
@@ -289,8 +308,8 @@
 .veiculo-chip--ativo         { border-color: var(--cor-primaria); background: #eff6ff; box-shadow: 0 0 0 3px rgba(12,97,235,0.12); }
 .veiculo-chip--ativo .veiculo-chip__nome { color: var(--cor-primaria); }
 
-.veiculo-chip__nome { font-size: 0.8rem; font-weight: 700; color: var(--cor-texto-escuro); }
-.veiculo-chip__sub  { font-size: 0.65rem; color: var(--cor-texto-secundario); }
+.veiculo-chip__nome { font-size: 0.78rem; font-weight: 800; color: var(--cor-texto-escuro); }
+.veiculo-chip__sub  { font-size: 0.64rem; color: var(--cor-texto-secundario); white-space: nowrap; }
 
 /* ══════════════════════════════════════════
    CONFIRMAÇÕES / ERRO
@@ -471,6 +490,28 @@
   padding: 0.5rem 0.75rem;
   line-height: 1.5;
 }
+.rota-resultado__hgv--combustivel { background: #fff7ed; color: #92400e; }
+
+.rota-wrapper--noite #rota-mapa-container { background: #1e293b; }
+.rota-wrapper--noite .rota-painel { background: #172033; color: #e2e8f0; box-shadow: 0 -4px 30px rgba(0,0,0,.52); }
+.rota-wrapper--noite .rota-painel__titulo,
+.rota-wrapper--noite .veiculo-seletor__cabecalho,
+.rota-wrapper--noite .veiculo-chip__nome,
+.rota-wrapper--noite .rota-campo__input,
+.rota-wrapper--noite .rota-resultado__cidade { color: #f1f5f9; }
+.rota-wrapper--noite .rota-painel__status,
+.rota-wrapper--noite .veiculo-seletor__cabecalho span,
+.rota-wrapper--noite .veiculo-chip__sub { color: #aab8cc; }
+.rota-wrapper--noite .rota-campos,
+.rota-wrapper--noite .veiculo-chip,
+.rota-wrapper--noite .btn-nova-rota { background: #202d43; border-color: #3a4a63; color: #e2e8f0; }
+.rota-wrapper--noite .rota-campo__wrap { background: #111827; border-color: #3a4a63; }
+.rota-wrapper--noite .rota-campo__btn { border-color: #3a4a63; color: #aab8cc; }
+.rota-wrapper--noite .rota-resultado__numeros { background: #152d4f; }
+.rota-wrapper--noite .rota-resultado__trecho { background: #163827; }
+.rota-wrapper--noite .rota-resultado__hgv { background: #163827; color: #bbf7d0; }
+.rota-wrapper--noite .rota-resultado__hgv--combustivel { background: #442d12; color: #fde68a; }
+.rota-wrapper--noite .rota-painel__acao { background: #26364f; color: #dbeafe; }
 
 /* ══════════════════════════════════════════
    PINS DA ROTA NO MAPA
