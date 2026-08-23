@@ -595,6 +595,10 @@
   // ══════════════════════════════════════════
 
   function _detectarModoNoturno() {
+    if (window.TruckwayTema?.modoEscuro) {
+      _modoNoturno = window.TruckwayTema.modoEscuro();
+      return;
+    }
     const temaSalvo = localStorage.getItem(CHAVE_TEMA_MAPA);
     if (temaSalvo === 'noite' || temaSalvo === 'dia') {
       _modoNoturno = temaSalvo === 'noite';
@@ -605,8 +609,8 @@
     _modoNoturno =  hora >= 18 || hora < 6 || preferDark;
   }
 
-  function _alternarModoNoturno() {
-    _modoNoturno = !_modoNoturno;
+  function _aplicarTemaNoMapa(escuro) {
+    _modoNoturno = Boolean(escuro);
     try { localStorage.setItem(CHAVE_TEMA_MAPA, _modoNoturno ? 'noite' : 'dia'); } catch (e) { /* storage indisponível */ }
 
     if (_mapa && _layerTile) {
@@ -626,6 +630,14 @@
     if (btn) {
       btn.textContent = _modoNoturno ? '☀️' : '🌙';
     }
+  }
+
+  function _alternarModoNoturno() {
+    if (window.TruckwayTema?.alternar) {
+      window.TruckwayTema.alternar();
+      return;
+    }
+    _aplicarTemaNoMapa(!_modoNoturno);
   }
   function _adicionarBotaoModoNoturno() {
     if (!_mapa) return;
@@ -1035,6 +1047,11 @@
   // ══════════════════════════════════════════
 
   function _registrar() {
+    window.addEventListener('truckway:tema:changed', (evento) => {
+      const centroPreview = _mapaPreview?.getCenter();
+      _aplicarTemaNoMapa(evento.detail?.escuro);
+      if (centroPreview) _criarMapaPreview([centroPreview.lat, centroPreview.lng]);
+    });
     if (window.Roteador) {
       window.Roteador.registrarHook('mapa', _hookMapa);
       window.Roteador.registrarHook('inicio', _hookInicio);

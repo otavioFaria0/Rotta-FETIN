@@ -536,3 +536,23 @@ a {
 .menu-perfil button:hover {
     background: #f5f5f5;
 }
+
+/* Tema escuro compartilhado por todas as telas carregadas no index. */
+:root.dark-mode {
+  --cor-fundo: #0f172a;
+  --cor-superficie: #172033;
+  --cor-superficie-secundaria: #202d43;
+  --cor-texto-escuro: #f1f5f9;
+  --cor-texto-secundario: #aab8cc;
+  --cor-borda: rgba(148, 163, 184, 0.24);
+  --sombra: 0 10px 30px rgba(0, 0, 0, 0.42);
+}
+
+body.dark-mode { background: var(--cor-fundo); color: var(--cor-texto-claro); }
+.botao-icone--tema { color: #ffffff; font-size: 1.45rem; line-height: 1; }
+.dark-mode .menu-lateral__titulo,.dark-mode .menu-lateral__link { color: #f1f5f9; }
+.dark-mode .menu-lateral__link { background: #27364d; }
+.dark-mode .menu-lateral__link:hover { background: #34455f; }
+.dark-mode .menu-perfil { background: #1f2937; border: 1px solid var(--cor-borda); }
+.dark-mode .menu-perfil a,.dark-mode .menu-perfil button { color: #f1f5f9; }
+.dark-mode .menu-perfil a:hover,.dark-mode .menu-perfil button:hover { background: #27364d; }

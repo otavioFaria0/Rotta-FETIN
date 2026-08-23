@@ -169,6 +169,10 @@
   color: var(--cor-primaria);
 }
 
+.dark-mode .sobre-card,.dark-mode .sobre-item { background:#172033; box-shadow:0 2px 8px rgba(0,0,0,.28); }
+.dark-mode .sobre-card__icone { background:#152d4f; color:#93c5fd; }
+.dark-mode .sobre__recursos { background:#111827; }
+
 .sobre__acoes {
   display: flex;
   flex-direction: column;

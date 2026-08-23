@@ -671,6 +671,7 @@
   }
 
   function _temaNoturnoRota() {
+    if (window.TruckwayTema?.modoEscuro) return window.TruckwayTema.modoEscuro();
     try { return localStorage.getItem('truckway_tema_mapa') === 'noite'; } catch (_) { return false; }
   }
 
@@ -691,6 +692,10 @@
   }
 
   function _alternarTemaRota() {
+    if (window.TruckwayTema?.alternar) {
+      window.TruckwayTema.alternar();
+      return;
+    }
     try { localStorage.setItem('truckway_tema_mapa', _temaNoturnoRota() ? 'dia' : 'noite'); } catch (_) { return; }
     _aplicarTemaRota();
   }
@@ -1696,6 +1701,8 @@
 
 
   // ─── Registro ───────────────────────────────────────────────────────
+  window.addEventListener('truckway:tema:changed', () => _aplicarTemaRota());
+
   if (window.Roteador) {
     window.Roteador.registrarHook('rota', _hookRota);
   } else {

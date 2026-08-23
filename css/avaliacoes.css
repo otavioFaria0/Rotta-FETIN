@@ -326,6 +326,13 @@
   line-height: 1.5;
 }
 
+.dark-mode .avaliacoes__painel { background:#172033; }
+.dark-mode .avaliacao-campo input,.dark-mode .avaliacao-campo select,.dark-mode .avaliacao-campo textarea,
+.dark-mode .avaliacao-nota,.dark-mode .avaliacao-card,.dark-mode .avaliacao-vazio { background:#111827; border-color:#3a4a63; }
+.dark-mode .avaliacao-campo input:focus,.dark-mode .avaliacao-campo select:focus,.dark-mode .avaliacao-campo textarea:focus { background:#172033; }
+.dark-mode .avaliacao-btn:not(.avaliacao-btn--primario) { background:#27364d; color:#f1f5f9; }
+.dark-mode .avaliacao-card__comentario { color:#dbeafe; }
+
 @media (min-width: 620px) {
   .avaliacoes__hero {
     flex-direction: row;

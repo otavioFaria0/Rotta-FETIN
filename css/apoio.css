@@ -43,6 +43,12 @@
 .btn--primario{background:#0c61eb;color:#fff;border-color:#0b5ae6}
 .contato-feedback{margin-top:.5rem;color:green}
 
+.dark-mode .categoria-card,.dark-mode .faq-item,.dark-mode .contato-form,.dark-mode .btn{background:#172033;border-color:#3a4a63;color:#f1f5f9}
+.dark-mode .categoria-card small,.dark-mode .faq-answer{color:#cbd5e1}
+.dark-mode .faq-answer{border-color:#3a4a63}
+.dark-mode .faq-question[aria-expanded="true"]{background:#202d43}
+.dark-mode .contato-form input,.dark-mode .contato-form select,.dark-mode .contato-form textarea{background:#111827;border-color:#3a4a63;color:#f1f5f9}
+
 @media(min-width:900px){
   .apoio__container{grid-template-columns:1fr 360px}
   .apoio__contato{grid-column:2}

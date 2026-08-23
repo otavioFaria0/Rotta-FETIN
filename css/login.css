@@ -224,3 +224,9 @@ a {
         font-size: 1.7rem;
     }
 }
+
+body.dark-mode { background: linear-gradient(135deg, #0f3f84, #020617); color: #f1f5f9; }
+.dark-mode .login-box { --surface: #172033; --ink: #f1f5f9; --muted: #aab8cc; --line: #3a4a63; }
+.dark-mode .auth-form input { background: #111827; color: #f1f5f9; }
+.dark-mode .auth-form input:focus { background: #172033; }
+.dark-mode #olho:hover { background: #27364d; }

@@ -258,6 +258,13 @@
     filter: invert(100%);
 }
 
+.dark-mode .perfil-main { background: #0f172a; }
+.dark-mode .perfil-resumo div,.dark-mode .perfil-painel { background: #172033; border-color: #3a4a63; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.dark-mode .perfil-resumo strong,.dark-mode .perfil-painel h2,.dark-mode .perfil-formulario label span { color: #f1f5f9; }
+.dark-mode .perfil-formulario input,.dark-mode .perfil-formulario textarea { background: #111827; border-color: #3a4a63; color: #f1f5f9; }
+.dark-mode .perfil-formulario input:focus,.dark-mode .perfil-formulario textarea:focus { background: #172033; }
+.dark-mode .botao-upload { background: #152d4f; color: #93c5fd; }
+
 @media (min-width: 700px) {
     .perfil-main {
         max-width: 960px;

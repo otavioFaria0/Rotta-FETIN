@@ -437,6 +437,11 @@
 }
 .marcador-rota__tooltip::before { border-top-color: #0f172a; }
 
+/* Nomes e descrições dos POIs não podem herdar o preto do tema claro. */
+.mapa-wrapper--noite .popup-poi strong { color: #f8fafc; }
+.mapa-wrapper--noite .popup-poi p { color: #cbd5e1; }
+.mapa-wrapper--noite .popup-poi__status { color: #e2e8f0; }
+
 /* ─────────────────────────────────────────
    Popups dos POIs
 ───────────────────────────────────────── */
