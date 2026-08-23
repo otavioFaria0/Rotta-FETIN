@@ -138,8 +138,32 @@ document.addEventListener("DOMContentLoaded", () => {
 const botaoPerfil = document.getElementById("botaoPerfil");
 
 const menuPerfil = document.getElementById("menuPerfil");
+const botaoNotificacoes = document.querySelector(".acoes-cabecalho > .botao-icone");
+const menuNotificacoes = document.getElementById("menuNotificacoes");
+
+if (botaoNotificacoes) {
+    botaoNotificacoes.setAttribute("aria-expanded", "false");
+    botaoNotificacoes.setAttribute("aria-controls", "menuNotificacoes");
+}
+
+function fecharNotificacoes() {
+    if (!menuNotificacoes) return;
+    menuNotificacoes.hidden = true;
+    botaoNotificacoes?.setAttribute("aria-expanded", "false");
+}
+
+botaoNotificacoes?.addEventListener("click", function (event) {
+    event.stopPropagation();
+    if (!menuNotificacoes) return;
+    const aberto = !menuNotificacoes.hidden;
+    menuNotificacoes.hidden = aberto;
+    botaoNotificacoes.setAttribute("aria-expanded", String(!aberto));
+    if (!aberto && menuPerfil) menuPerfil.style.display = "none";
+});
 
 botaoPerfil?.addEventListener("click", function () {
+
+    fecharNotificacoes();
 
     if (menuPerfil.style.display === "flex") {
 
@@ -163,6 +187,14 @@ document.addEventListener("click", function (event) {
 
         menuPerfil.style.display = "none";
 
+    }
+
+    if (
+        menuNotificacoes &&
+        !botaoNotificacoes?.contains(event.target) &&
+        !menuNotificacoes.contains(event.target)
+    ) {
+        fecharNotificacoes();
     }
 
 });

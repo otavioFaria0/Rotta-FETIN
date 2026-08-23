@@ -15,10 +15,15 @@
 
   function atualizarBotoes(escuro) {
     document.querySelectorAll('[data-acao-tema]').forEach((botao) => {
-      botao.textContent = escuro ? '☀' : '☾';
+      const texto = escuro ? 'Ativar modo claro' : 'Ativar modo escuro';
+      const icone = botao.querySelector('[data-icone-tema]');
+      const rotulo = botao.querySelector('[data-rotulo-tema]');
+      if (icone) icone.textContent = escuro ? '☀' : '☾';
+      else botao.textContent = escuro ? '☀' : '☾';
+      if (rotulo) rotulo.textContent = texto;
       botao.setAttribute('aria-pressed', String(escuro));
-      botao.setAttribute('aria-label', escuro ? 'Ativar modo claro' : 'Ativar modo escuro');
-      botao.title = escuro ? 'Ativar modo claro' : 'Ativar modo escuro';
+      botao.setAttribute('aria-label', texto);
+      botao.title = texto;
     });
   }
 

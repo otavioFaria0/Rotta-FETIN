@@ -4,6 +4,31 @@ function iniciarInicio() {
   const periodo = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
   const el = document.getElementById("inicio-saudacao");
   if (el) el.textContent = `${periodo}, Motorista`;
+  let contexto = document.getElementById("inicio-periodo");
+  if (!contexto) {
+    const subtitulo = document.querySelector(".inicio__subtitulo");
+    if (subtitulo) {
+      contexto = document.createElement("p");
+      contexto.id = "inicio-periodo";
+      contexto.className = "inicio__hero-status";
+      subtitulo.insertAdjacentElement("afterend", contexto);
+    }
+  }
+  if (contexto) {
+    const agora = new Date();
+    const data = new Intl.DateTimeFormat("pt-BR", {
+      weekday: "long", day: "numeric", month: "long",
+    }).format(agora);
+    const horario = new Intl.DateTimeFormat("pt-BR", {
+      hour: "2-digit", minute: "2-digit",
+    }).format(agora);
+    const mensagem = hora < 12
+      ? "Estrada livre para começar bem."
+      : hora < 18
+        ? "Planeje a próxima parada com tranquilidade."
+        : "Priorize uma parada segura para descansar.";
+    contexto.textContent = `${data} · ${horario} — ${mensagem}`;
+  }
 
   // ── Postos em destaque (top 3 por avaliação) ──
   const containerPostos = document.getElementById("inicio-postos");

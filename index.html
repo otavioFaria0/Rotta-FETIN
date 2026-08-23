@@ -31,7 +31,8 @@
   </head>
   <body>
     <div class="app">
-      <header class="cabecalho">
+      <header class="cabecalho cabecalho--principal">
+        <div class="cabecalho__acoes-esquerda">
         <button
           class="botao-icone"
           type="button"
@@ -44,6 +45,8 @@
             aria-hidden="true"
           />
         </button>
+          <button class="botao-icone botao-icone--tema" type="button" data-acao-tema aria-label="Ativar modo escuro" aria-pressed="false" title="Ativar modo escuro">☾</button>
+        </div>
 
         <a
           href="#inicio"
@@ -55,10 +58,25 @@
         </a>
 
         <div class="acoes-cabecalho">
-          <button class="botao-icone botao-icone--tema" type="button" data-acao-tema aria-label="Ativar modo escuro" aria-pressed="false" title="Ativar modo escuro">☾</button>
           <button class="botao-icone" type="button" aria-label="Notificações">
             <img src="conteudos/icones/sino.png" alt="" aria-hidden="true" />
           </button>
+
+          <section class="menu-notificacoes" id="menuNotificacoes" aria-label="Notificações" hidden>
+            <div class="menu-notificacoes__topo">
+              <strong>Notificações</strong>
+              <span>1 nova</span>
+            </div>
+            <article class="notificacao-item notificacao-item--nova">
+              <span class="notificacao-item__icone" aria-hidden="true">🛣️</span>
+              <div>
+                <strong>Rota monitorada</strong>
+                <p>Exemplo: um bloqueio ou ponto de apoio importante aparecerá aqui.</p>
+                <time datetime="PT0M">Agora mesmo</time>
+              </div>
+            </article>
+            <p class="menu-notificacoes__rodape">Novos alertas ficarão disponíveis nesta área.</p>
+          </section>
 
           <button
             class="botao-perfil"
@@ -127,6 +145,10 @@
             Sobre
           </button>
         </nav>
+        <button class="menu-lateral__tema" type="button" data-acao-tema aria-pressed="false" aria-label="Ativar modo escuro" title="Ativar modo escuro">
+          <span class="menu-lateral__tema-icone" data-icone-tema aria-hidden="true">☾</span>
+          <span data-rotulo-tema>Ativar modo escuro</span>
+        </button>
       </aside>
 
       <div id="overlay" class="overlay" hidden></div>

@@ -460,3 +460,125 @@
 .dark-mode .acao-card:not(.acao-card--primario):not(.acao-card--secundario):hover,
 .dark-mode .balanca-item:hover { background: #202d43; }
 .dark-mode .posto-card { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+
+/* Painel de jornada: responsivo e com identidade própria em cada tema. */
+.inicio__hero {
+  --hero-principal: #0754c7;
+  --hero-profundo: #082653;
+  --hero-texto-suave: rgba(239, 246, 255, 0.82);
+  min-height: 212px;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 84% 18%, rgba(125, 211, 252, .48), transparent 25%),
+    linear-gradient(130deg, var(--hero-principal) 0%, #0b55bd 44%, var(--hero-profundo) 100%);
+  box-shadow: 0 18px 38px rgba(7, 58, 139, .24);
+  isolation: isolate;
+}
+.inicio__hero::before,.inicio__hero::after { position:absolute; z-index:0; content:""; pointer-events:none; }
+.inicio__hero::before {
+  right: -90px; bottom: -135px; width: 235px; height: 235px;
+  border: 30px solid rgba(255,255,255,.09); border-radius: 50%;
+}
+.inicio__hero::after {
+  right: 0; bottom: 16px; left: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.36), transparent);
+}
+.inicio__hero-estrada {
+  top: auto; bottom: -34px; height: 104px; justify-content: flex-start; gap: 19px;
+  opacity: .16; transform: rotate(-7deg) scale(1.18);
+}
+.inicio__hero-linha { height: 2px; }
+.inicio__hero-conteudo { max-width: min(100%, 490px); }
+.inicio__hero-selo {
+  display:inline-flex; align-items:center; gap:.45rem; margin:0 0 .75rem;
+  color:#e0f2fe; font:800 .67rem/1 Arial, Helvetica, sans-serif;
+  letter-spacing:.13em; text-transform:uppercase;
+}
+.inicio__hero-selo span {
+  width:8px; height:8px; border-radius:50%; background:#86efac;
+  box-shadow:0 0 0 4px rgba(134,239,172,.18);
+}
+.inicio__saudacao {
+  max-width: 9ch; margin-bottom: .55rem; font-size: clamp(1.9rem, 8vw, 3.1rem);
+  font-weight: 800; letter-spacing: .015em; line-height: .94; text-wrap: balance;
+}
+.inicio__subtitulo { max-width:315px; color:var(--hero-texto-suave); font-size:clamp(.86rem,2.9vw,1rem); line-height:1.5; }
+.inicio__hero-status {
+  display:inline-flex; align-items:center; max-width:100%; margin-top:1rem; padding:.45rem .68rem;
+  border:1px solid rgba(255,255,255,.18); border-radius:999px; background:rgba(3,21,53,.2);
+  color:#f0f9ff; font-size:clamp(.68rem,2.4vw,.78rem); line-height:1.25;
+}
+.inicio__hero-icone {
+  top:1.1rem; right:clamp(.8rem,4vw,2rem); z-index:1;
+  display:grid; place-items:center; width:clamp(60px,17vw,88px); height:clamp(60px,17vw,88px);
+  border:1px solid rgba(255,255,255,.22); border-radius:24px;
+  background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.05));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 14px 28px rgba(2,17,45,.2);
+  font-size:clamp(2rem,7vw,3.1rem); line-height:1; backdrop-filter:blur(4px);
+  animation:caminhao-flutuando 3.5s ease-in-out infinite;
+}
+.inicio__hero-icone::after {
+  position:absolute; right:-14px; bottom:-9px; width:44px; height:20px; content:"";
+  border-right:2px dashed rgba(255,255,255,.82); border-bottom:2px dashed rgba(255,255,255,.82);
+  border-radius:0 0 15px 0; transform:rotate(-15deg);
+}
+.dark-mode .inicio__hero {
+  --hero-principal:#0a3471; --hero-profundo:#071426; --hero-texto-suave:#cbd5e1;
+  border-color:rgba(148,163,184,.26);
+  background:
+    radial-gradient(circle at 84% 18%, rgba(14,116,144,.52), transparent 27%),
+    linear-gradient(130deg, var(--hero-principal) 0%, #0b2857 48%, var(--hero-profundo) 100%);
+  box-shadow:0 18px 38px rgba(0,0,0,.36);
+}
+.dark-mode .inicio__hero-status { background:rgba(2,6,23,.44); color:#e0f2fe; }
+
+@media (min-width: 600px) {
+  .inicio__hero { min-height:230px; }
+  .inicio__hero-conteudo { padding-right:5.8rem; }
+  .inicio__hero-icone { top:1.6rem; right:2rem; }
+}
+@media (max-width: 360px) {
+  .inicio__hero { min-height:226px; padding:1.15rem; }
+  .inicio__hero-conteudo { padding-top:3.2rem; }
+  .inicio__hero-icone { top:.85rem; right:.85rem; border-radius:18px; }
+  .inicio__hero-status { margin-top:.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inicio__hero-linha,.inicio__hero-icone { animation:none; }
+}
+
+/* Versão compacta do painel: foco na mensagem, sem ilustração concorrendo com ela. */
+.inicio__hero { min-height: 184px; }
+.inicio__hero-conteudo { padding-right: 0; }
+.inicio__saudacao {
+  max-width: 12ch;
+  font-size: clamp(1.65rem, 6.6vw, 2.45rem);
+  line-height: 1;
+}
+.inicio__hero-icone { display: none; }
+.inicio__hero-status {
+  margin-top: .8rem;
+  border-radius: 14px;
+  background: rgba(3, 21, 53, .28);
+  font-size: clamp(.68rem, 2.5vw, .8rem);
+}
+
+@media (min-width: 600px) {
+  .inicio__hero { min-height: 194px; }
+}
+@media (max-width: 360px) {
+  .inicio__hero { min-height: 192px; }
+  .inicio__hero-conteudo { padding-top: 0; }
+}
+
+/* Legenda sobre o Leaflet: contraste fixo em tema escuro, inclusive sobre tiles claros. */
+.dark-mode .inicio__mapa-preview .inicio__mapa-placa {
+  background: rgba(2, 6, 23, .96) !important;
+  color: #f8fafc !important;
+  border-color: rgba(226, 232, 240, .42);
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .72);
+}
