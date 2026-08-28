@@ -1,310 +1,121 @@
+// Autenticação e perfil usando Supabase Auth + tabela public.perfis.
 (function () {
-  const CHAVE_USUARIOS = "truckway_usuarios";
-  const CHAVE_SESSAO = "truckway_usuario_atual";
+  let usuarioAtual = null;
 
-  const CONTAS_EQUIPE = [
-    {
-      id: "adm-truckway",
-      nome: "Administrador Truckway",
-      usuario: "admin",
-      email: "admin@truckway.local",
-      senha: "admin123",
-      perfil: "Administrador",
-      telefone: "",
-      empresa: "Truckway",
-      cnh: "",
-      caminhao: "",
-      bio: "Conta administrativa da equipe do projeto.",
-      foto: "",
-      criadoEm: "2026-05-27T00:00:00.000Z",
-      atualizadoEm: "2026-05-27T00:00:00.000Z",
-    },
-    {
-      id: "dev-truckway",
-      nome: "Equipe de Desenvolvimento",
-      usuario: "dev",
-      email: "dev@truckway.local",
-      senha: "dev123",
-      perfil: "Programador",
-      telefone: "",
-      empresa: "Truckway",
-      cnh: "",
-      caminhao: "",
-      bio: "Conta compartilhada para testes da equipe.",
-      foto: "",
-      criadoEm: "2026-05-27T00:00:00.000Z",
-      atualizadoEm: "2026-05-27T00:00:00.000Z",
-    },
-  ];
-
-  function normalizar(valor) {
-    return String(valor || "").trim().toLowerCase();
-  }
-
-  function criarId() {
-    if (window.crypto && typeof window.crypto.randomUUID === "function") {
-      return window.crypto.randomUUID();
-    }
-
-    return `usuario-${Date.now()}-${Math.round(Math.random() * 1000)}`;
-  }
-
-  function lerUsuarios() {
-    try {
-      const usuarios = JSON.parse(localStorage.getItem(CHAVE_USUARIOS) || "[]");
-      return Array.isArray(usuarios) ? usuarios : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function salvarUsuarios(usuarios) {
-    localStorage.setItem(CHAVE_USUARIOS, JSON.stringify(usuarios));
-  }
-
-  function usuarioPublico(usuario) {
-    if (!usuario) return null;
-    const { senha, ...dadosPublicos } = usuario;
-    return dadosPublicos;
-  }
-
-  function procurarUsuario(identificador, usuarios = lerUsuarios()) {
-    const termo = normalizar(identificador);
-    return usuarios.find(
-      (usuario) =>
-        normalizar(usuario.usuario) === termo || normalizar(usuario.email) === termo
-    );
-  }
-
-  function sincronizarSessaoComUsuario(usuarioAtualizado) {
-    const sessao = obterUsuarioAtual();
-    if (!sessao || sessao.id !== usuarioAtualizado.id) return;
-    localStorage.setItem(CHAVE_SESSAO, JSON.stringify(usuarioPublico(usuarioAtualizado)));
-  }
-
-  function garantirContasPadrao() {
-    const usuarios = lerUsuarios();
-    let alterado = false;
-
-    CONTAS_EQUIPE.forEach((conta) => {
-      const jaExiste = usuarios.some(
-        (usuario) =>
-          usuario.id === conta.id ||
-          normalizar(usuario.usuario) === normalizar(conta.usuario) ||
-          normalizar(usuario.email) === normalizar(conta.email)
-      );
-
-      if (!jaExiste) {
-        usuarios.push({ ...conta });
-        alterado = true;
-      }
-    });
-
-    const usuarioAntigo = localStorage.getItem("usuario");
-    const senhaAntiga = localStorage.getItem("senha");
-
-    if (usuarioAntigo && senhaAntiga && !procurarUsuario(usuarioAntigo, usuarios)) {
-      usuarios.push({
-        id: criarId(),
-        nome: usuarioAntigo,
-        usuario: usuarioAntigo,
-        email: "",
-        senha: senhaAntiga,
-        perfil: "Motorista",
-        telefone: "",
-        empresa: "",
-        cnh: "",
-        caminhao: "",
-        bio: "",
-        foto: "",
-        criadoEm: new Date().toISOString(),
-        atualizadoEm: new Date().toISOString(),
-      });
-      alterado = true;
-    }
-
-    if (alterado) salvarUsuarios(usuarios);
-  }
-
-  function obterUsuarioAtual() {
-    try {
-      return JSON.parse(localStorage.getItem(CHAVE_SESSAO) || "null");
-    } catch {
-      return null;
-    }
-  }
-
-  function entrar(identificador, senha) {
-    garantirContasPadrao();
-    const usuario = procurarUsuario(identificador);
-
-    if (!usuario || usuario.senha !== senha) {
-      return { ok: false, mensagem: "Usuario ou senha incorretos." };
-    }
-
-    localStorage.setItem(CHAVE_SESSAO, JSON.stringify(usuarioPublico(usuario)));
-    localStorage.setItem("logado", "true");
-    return { ok: true, usuario: usuarioPublico(usuario) };
-  }
-
-  function cadastrar(dados) {
-    garantirContasPadrao();
-
-    const usuarios = lerUsuarios();
-    const usuario = String(dados.usuario || "").trim();
-    const email = String(dados.email || "").trim();
-    const senha = String(dados.senha || "");
-
-    if (!dados.nome?.trim() || !usuario || !email || !senha) {
-      return { ok: false, mensagem: "Preencha todos os campos obrigatorios." };
-    }
-
-    if (senha.length < 6) {
-      return { ok: false, mensagem: "A senha precisa ter pelo menos 6 caracteres." };
-    }
-
-    if (procurarUsuario(usuario, usuarios) || procurarUsuario(email, usuarios)) {
-      return { ok: false, mensagem: "Usuario ou e-mail ja cadastrado." };
-    }
-
-    const novoUsuario = {
-      id: criarId(),
-      nome: dados.nome.trim(),
-      usuario,
-      email,
-      senha,
-      perfil: "Motorista",
-      telefone: "",
-      empresa: "",
-      cnh: "",
-      caminhao: "",
-      bio: "",
-      foto: "",
-      criadoEm: new Date().toISOString(),
-      atualizadoEm: new Date().toISOString(),
-    };
-
-    usuarios.push(novoUsuario);
-    salvarUsuarios(usuarios);
-    localStorage.setItem(CHAVE_SESSAO, JSON.stringify(usuarioPublico(novoUsuario)));
-    localStorage.setItem("logado", "true");
-
-    return { ok: true, usuario: usuarioPublico(novoUsuario) };
-  }
-
-  function atualizarUsuario(id, dados) {
-    const usuarios = lerUsuarios();
-    const indice = usuarios.findIndex((usuario) => usuario.id === id);
-
-    if (indice === -1) {
-      return { ok: false, mensagem: "Usuario nao encontrado." };
-    }
-
-    const usuarioAtual = usuarios[indice];
-    const novoUsuario = String(dados.usuario || usuarioAtual.usuario).trim();
-    const novoEmail = String(dados.email || usuarioAtual.email).trim();
-    const senha = String(dados.senha || "");
-
-    const existeOutro = usuarios.some(
-      (usuario) =>
-        usuario.id !== id &&
-        (normalizar(usuario.usuario) === normalizar(novoUsuario) ||
-          normalizar(usuario.email) === normalizar(novoEmail))
-    );
-
-    if (existeOutro) {
-      return { ok: false, mensagem: "Usuario ou e-mail ja esta em uso." };
-    }
-
-    usuarios[indice] = {
-      ...usuarioAtual,
-      nome: String(dados.nome || usuarioAtual.nome).trim(),
-      usuario: novoUsuario,
-      email: novoEmail,
-      telefone: String(dados.telefone || "").trim(),
-      empresa: String(dados.empresa || "").trim(),
-      cnh: String(dados.cnh || "").trim(),
-      caminhao: String(dados.caminhao || "").trim(),
-      bio: String(dados.bio || "").trim(),
-      foto: dados.foto ?? usuarioAtual.foto,
-      senha: senha ? senha : usuarioAtual.senha,
-      atualizadoEm: new Date().toISOString(),
-    };
-
-    salvarUsuarios(usuarios);
-    sincronizarSessaoComUsuario(usuarios[indice]);
-
-    return { ok: true, usuario: usuarioPublico(usuarios[indice]) };
-  }
-
-  function sair() {
-    localStorage.removeItem(CHAVE_SESSAO);
-    localStorage.removeItem("logado");
-  }
+  function erroConfiguracao() { return window.TruckwaySupabaseErro || "Não foi possível iniciar a conexão com o Supabase."; }
+  function mensagemErro(erro, padrao) { return erro?.message || padrao; }
 
   function obterIniciais(nome) {
-    const partes = String(nome || "Motorista")
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
-
-    if (partes.length === 0) return "TW";
+    const partes = String(nome || "Motorista").trim().split(/\s+/).filter(Boolean);
+    if (!partes.length) return "TW";
     if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
     return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
   }
 
-  function exigirLogin() {
-    const usuario = obterUsuarioAtual();
+  function converterPerfil(user, perfil) {
+    if (!user) return null;
+    return {
+      id: user.id,
+      nome: perfil?.nome || user.user_metadata?.nome || "Motorista",
+      usuario: perfil?.usuario || user.user_metadata?.usuario || user.email?.split("@")[0] || "",
+      email: user.email || "", telefone: perfil?.telefone || "", empresa: perfil?.empresa || "",
+      cnh: perfil?.cnh || "", caminhao: perfil?.caminhao || "", bio: perfil?.bio || "", foto: perfil?.foto || "",
+      perfil: perfil?.perfil || "Motorista", criadoEm: perfil?.criado_em || user.created_at,
+      atualizadoEm: perfil?.atualizado_em || user.updated_at,
+    };
+  }
 
-    if (!usuario) {
-      window.location.href = "login.html";
-      return null;
+  async function carregarUsuarioAtual() {
+    if (!window.TruckwaySupabase) return null;
+    const { data: dadosUsuario, error: erroUsuario } = await window.TruckwaySupabase.auth.getUser();
+    if (erroUsuario || !dadosUsuario.user) { usuarioAtual = null; return null; }
+    const { data: perfil, error: erroPerfil } = await window.TruckwaySupabase.from("perfis").select("*").eq("id", dadosUsuario.user.id).single();
+    if (erroPerfil) console.warn("Não foi possível carregar o perfil:", erroPerfil.message);
+    usuarioAtual = converterPerfil(dadosUsuario.user, perfil);
+    return usuarioAtual;
+  }
+
+  async function entrar(email, senha) {
+    if (!window.TruckwaySupabase) return { ok: false, mensagem: erroConfiguracao() };
+    const { error } = await window.TruckwaySupabase.auth.signInWithPassword({ email: String(email || "").trim(), password: String(senha || "") });
+    if (error) return { ok: false, mensagem: mensagemErro(error, "E-mail ou senha incorretos.") };
+    return { ok: true, usuario: await carregarUsuarioAtual() };
+  }
+
+  async function cadastrar(dados) {
+    if (!window.TruckwaySupabase) return { ok: false, mensagem: erroConfiguracao() };
+    const nome = String(dados.nome || "").trim();
+    const usuario = String(dados.usuario || "").trim();
+    const email = String(dados.email || "").trim();
+    const senha = String(dados.senha || "");
+    if (!nome || !usuario || !email || !senha) return { ok: false, mensagem: "Preencha todos os campos obrigatórios." };
+    if (senha.length < 6) return { ok: false, mensagem: "A senha precisa ter pelo menos 6 caracteres." };
+    const { data, error } = await window.TruckwaySupabase.auth.signUp({ email, password: senha, options: { data: { nome, usuario } } });
+    if (error) return { ok: false, mensagem: mensagemErro(error, "Não foi possível criar a conta.") };
+    if (!data.session) return { ok: true, precisaConfirmarEmail: true };
+    return { ok: true, usuario: await carregarUsuarioAtual() };
+  }
+
+  async function atualizarUsuario(id, dados) {
+    if (!window.TruckwaySupabase) return { ok: false, mensagem: erroConfiguracao() };
+    const user = await carregarUsuarioAtual();
+    if (!user || user.id !== id) return { ok: false, mensagem: "Sua sessão expirou. Entre novamente." };
+    const camposPerfil = {
+      nome: String(dados.nome || "").trim(), usuario: String(dados.usuario || "").trim(),
+      telefone: String(dados.telefone || "").trim(), empresa: String(dados.empresa || "").trim(),
+      cnh: String(dados.cnh || "").trim(), caminhao: String(dados.caminhao || "").trim(),
+      bio: String(dados.bio || "").trim(), foto: String(dados.foto || ""),
+    };
+    if (!camposPerfil.nome || !camposPerfil.usuario) return { ok: false, mensagem: "Nome e usuário são obrigatórios." };
+    const { error: erroPerfil } = await window.TruckwaySupabase.from("perfis").update(camposPerfil).eq("id", user.id);
+    if (erroPerfil) return { ok: false, mensagem: mensagemErro(erroPerfil, "Não foi possível atualizar o perfil.") };
+
+    const alteracoesAuth = { data: { nome: camposPerfil.nome, usuario: camposPerfil.usuario } };
+    const novoEmail = String(dados.email || "").trim();
+    const novaSenha = String(dados.senha || "");
+    if (novaSenha && novaSenha.length < 6) return { ok: false, mensagem: "A nova senha precisa ter pelo menos 6 caracteres." };
+    if (novoEmail && novoEmail !== user.email) alteracoesAuth.email = novoEmail;
+    if (novaSenha) {
+      alteracoesAuth.password = novaSenha;
     }
+    const { error: erroAuth } = await window.TruckwaySupabase.auth.updateUser(alteracoesAuth);
+    if (erroAuth) return { ok: false, mensagem: mensagemErro(erroAuth, "Perfil salvo, mas não foi possível atualizar os dados de acesso.") };
+    return { ok: true, usuario: await carregarUsuarioAtual() };
+  }
 
+  async function sair() {
+    usuarioAtual = null;
+    if (window.TruckwaySupabase) await window.TruckwaySupabase.auth.signOut();
+  }
+
+  async function exigirLogin() {
+    const usuario = await carregarUsuarioAtual();
+    if (!usuario) { window.location.href = "login.html"; return null; }
     return usuario;
   }
 
-  function sincronizarCabecalho() {
-    const usuario = obterUsuarioAtual();
+  async function sincronizarCabecalho() {
+    const usuario = await carregarUsuarioAtual();
     const avatar = document.querySelector(".botao-perfil__avatar");
     const nome = document.querySelector(".botao-perfil__texto strong");
     const status = document.querySelector(".botao-perfil__texto small");
     const linkPerfil = document.getElementById("linkPerfil");
     const linkLogin = document.getElementById("linkLogin");
     const logoutBtn = document.getElementById("logoutBtn");
-
     if (!avatar || !nome || !status) return;
-
     if (!usuario) {
-      avatar.textContent = "TW";
-      nome.textContent = "Visitante";
-      status.textContent = "Entrar";
+      avatar.textContent = "TW"; nome.textContent = "Visitante"; status.textContent = "Entrar";
       if (linkPerfil) linkPerfil.style.display = "none";
       if (linkLogin) linkLogin.style.display = "";
       if (logoutBtn) logoutBtn.style.display = "none";
       return;
     }
-
-    avatar.textContent = obterIniciais(usuario.nome);
-    nome.textContent = usuario.nome;
-    status.textContent = usuario.perfil || "Motorista";
+    avatar.textContent = obterIniciais(usuario.nome); nome.textContent = usuario.nome; status.textContent = usuario.perfil;
     if (linkPerfil) linkPerfil.style.display = "";
     if (linkLogin) linkLogin.style.display = "none";
     if (logoutBtn) logoutBtn.style.display = "";
   }
 
-  garantirContasPadrao();
-
-  window.TruckwayAuth = {
-    entrar,
-    cadastrar,
-    sair,
-    obterUsuarioAtual,
-    atualizarUsuario,
-    obterIniciais,
-    exigirLogin,
-    sincronizarCabecalho,
-  };
-
-  document.addEventListener("DOMContentLoaded", sincronizarCabecalho);
+  window.TruckwayAuth = { entrar, cadastrar, sair, obterUsuarioAtual: () => usuarioAtual, carregarUsuarioAtual, atualizarUsuario, obterIniciais, exigirLogin, sincronizarCabecalho };
+  document.addEventListener("DOMContentLoaded", () => { void sincronizarCabecalho(); });
 })();

@@ -51,8 +51,7 @@ assert.equal(window.__rotaTest.bloqueioCruzaRota(rota.features[0].geometry.coord
 assert.equal(window.__rotaTest.bloqueioCruzaRota(rota.features[0].geometry.coordinates, areaFora), false);
 assert.equal(window.__rotaTest.encontrarBloqueios(rota, [linhaCruzada, areaFora]).length, 1);
 
-delete window.TruckwayBloqueiosGeoJSON;
-localStorage.setItem('truckway_bloqueios', JSON.stringify([linhaCruzada]));
+window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: [linhaCruzada] };
 assert.equal(window.__rotaTest.obterBloqueios().length, 1);
 
 const areaDeSeguranca = window.__rotaTest.paraPoligono(linhaCruzada, 100);

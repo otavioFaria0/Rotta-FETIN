@@ -14,7 +14,7 @@ olho?.addEventListener("click", function () {
     olho.setAttribute("aria-label", mostrando ? "Mostrar senha" : "Ocultar senha");
 });
 
-form?.addEventListener("submit", function (evento) {
+form?.addEventListener("submit", async function (evento) {
     evento.preventDefault();
 
     feedback.textContent = "";
@@ -25,7 +25,7 @@ form?.addEventListener("submit", function (evento) {
         return;
     }
 
-    const resultado = window.TruckwayAuth.cadastrar({
+    const resultado = await window.TruckwayAuth.cadastrar({
         nome: nome.value,
         usuario: usuario.value,
         email: email.value,
@@ -34,6 +34,12 @@ form?.addEventListener("submit", function (evento) {
 
     if (!resultado.ok) {
         feedback.textContent = resultado.mensagem;
+        return;
+    }
+
+    if (resultado.precisaConfirmarEmail) {
+        feedback.textContent = "Conta criada. Confira seu e-mail para confirmar o cadastro antes de entrar.";
+        feedback.classList.add("auth-feedback--ok");
         return;
     }
 

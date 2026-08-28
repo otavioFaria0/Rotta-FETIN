@@ -201,9 +201,9 @@ document.addEventListener("click", function (event) {
 
 const logoutBtn = document.getElementById("logoutBtn");
 
-logoutBtn?.addEventListener("click", function () {
+logoutBtn?.addEventListener("click", async function () {
 
-    window.TruckwayAuth?.sair();
+    await window.TruckwayAuth?.sair();
 
     window.location.href = "paginas/login.html";
 

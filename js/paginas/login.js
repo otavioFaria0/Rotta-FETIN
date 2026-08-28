@@ -10,7 +10,7 @@ olho?.addEventListener("click", function () {
     olho.setAttribute("aria-label", mostrando ? "Mostrar senha" : "Ocultar senha");
 });
 
-form?.addEventListener("submit", function (evento) {
+form?.addEventListener("submit", async function (evento) {
     evento.preventDefault();
 
     const usuarioDigitado = usuarioInput.value.trim();
@@ -24,7 +24,7 @@ form?.addEventListener("submit", function (evento) {
         return;
     }
 
-    const resultado = window.TruckwayAuth.entrar(usuarioDigitado, senhaDigitada);
+    const resultado = await window.TruckwayAuth.entrar(usuarioDigitado, senhaDigitada);
 
     if (!resultado.ok) {
         feedback.textContent = resultado.mensagem;
