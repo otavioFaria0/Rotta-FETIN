@@ -852,7 +852,7 @@
 
   // Tenta recalcular no ORS usando margens crescentes e subconjuntos de bloqueios
   async function _tentarORSComMargens(pontosValidos, bloqueiosNaRota) {
-    if (!Config.ORS_API_KEY || _orsIndisponivel) return null;
+    if ((!Config.ORS_PROXY_URL && !Config.ORS_API_KEY) || _orsIndisponivel) return null;
     const margens = [60, 100, 160, 260];
 
     // Todas as tentativas precisam considerar todos os bloqueios envolvidos.
@@ -993,7 +993,8 @@
   }
 
     async function _chamarORS(pontos, dim, avoidFeatures = null, permitirFallbackOSRM = true) {
-    if (!Config.ORS_API_KEY || _orsIndisponivel) {
+    const usarProxyORS = Boolean(Config.ORS_PROXY_URL);
+    if ((!usarProxyORS && !Config.ORS_API_KEY) || _orsIndisponivel) {
       console.warn('[Truckway/Rota] ORS_API_KEY ausente — usando fallback OSRM.');
       return _chamarOSRM(pontos);
     }
@@ -1028,7 +1029,7 @@
 
       // A chave como parâmetro é aceita pela ORS e evita o cabeçalho
       // Authorization, que alguns navegadores bloqueiam no preflight CORS.
-      const endpoint = `${Config.ORS_BASE_URL}/directions/${Config.ORS_PERFIL}/geojson?api_key=${encodeURIComponent(Config.ORS_API_KEY)}`;
+      const endpoint = Config.ORS_PROXY_URL || `${Config.ORS_BASE_URL}/directions/${Config.ORS_PERFIL}/geojson?api_key=${encodeURIComponent(Config.ORS_API_KEY)}`;
       const r = await fetch(endpoint, {
         method: 'POST',
         headers: {

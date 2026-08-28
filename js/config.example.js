@@ -3,4 +3,5 @@
 window.TruckwaySupabaseConfigExample = {
   SUPABASE_URL: "https://SEU-PROJETO.supabase.co",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_SEU_VALOR",
+  ORS_PROXY_URL: "/api/ors",
 };
