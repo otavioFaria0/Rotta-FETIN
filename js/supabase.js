@@ -55,16 +55,11 @@
     },
 
     async remover(id) {
-      const { data, error } = await window.TruckwaySupabase
+      const { error } = await window.TruckwaySupabase
         .from("bloqueios")
         .delete()
-        .eq("id", id)
-        .select("id");
+        .eq("id", id);
       if (error) throw error;
-      if (!Array.isArray(data) || !data.length) {
-        throw new Error("O bloqueio não foi removido. Verifique sua permissão ou atualize a lista.");
-      }
-      return true;
     },
 
     assinarAoVivo(aoMudar) {

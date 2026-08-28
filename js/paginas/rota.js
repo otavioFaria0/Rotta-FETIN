@@ -24,8 +24,6 @@
   let _canalBloqueiosRota = null;
   let _versaoCalculo = 0; // impede que respostas antigas sobrescrevam uma rota mais nova
   let _orsIndisponivel = false; // evita repetir chamadas recusadas pelo provedor
-  let _orsFalhouNesteCalculo = false;
-  let _preservarViewportProximoCalculo = false;
 
   let _waypointsCoords  = [];   // array de paradas intermediárias [{lat,lon,nome}]
   let _instrucoes       = [];   // array de steps retornados pelo ORS
@@ -66,12 +64,10 @@
     if (_origemCoords && _destinoCoords) _onCalcular();
   }, 350);
 
-  // A tela de rota consulta o mesmo repositório em memória usado pelo mapa.
-  // O fallback mantém compatibilidade quando este módulo é carregado sozinho.
+  // A tela de rota pode ser aberta antes da tela de mapa. Nesse caso mapas.js
+  // ainda não leu o localStorage, então a rota precisa recuperar os bloqueios
+  // diretamente para não ignorar trechos que já foram cadastrados.
   function _obterBloqueiosAtuais() {
-    if (typeof window.TruckwayObterBloqueios === 'function') {
-      return window.TruckwayObterBloqueios();
-    }
     const emMemoria = window.TruckwayBloqueiosGeoJSON?.features;
     if (Array.isArray(emMemoria)) return emMemoria;
     return [];
@@ -79,12 +75,6 @@
 
   async function _carregarBloqueiosDaNuvem() {
     try {
-      if (window.TruckwayBloqueiosProntos) {
-        await window.TruckwayBloqueiosProntos;
-        _desenharBloqueiosRota();
-        _atualizarPainelBloqueiosRota();
-        return;
-      }
       if (!window.BloqueiosDB) throw new Error(window.TruckwaySupabaseErro || 'Supabase indisponível.');
       const features = await window.BloqueiosDB.listar();
       window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features };
@@ -107,15 +97,12 @@
       // Nunca mantenha visível uma rota que passou a cruzar um novo bloqueio.
       if (estadoAtual?.rotaGeoJSON && _encontrarBloqueiosNaRota(estadoAtual.rotaGeoJSON, bloqueiosAtuais).length) {
         window.TruckwayEstado = { ...estadoAtual, rotaGeoJSON: null, rotaOriginalGeoJSON: null, bloqueiosNaRota: [] };
-        _desenharRota({ ajustarViewport: false });
-        window.dispatchEvent(new CustomEvent('truckway:rota:changed', {
-          detail: { estado: window.TruckwayEstado, preservarViewport: true, motivo: 'bloqueios' },
-        }));
+        _desenharRota();
+        window.dispatchEvent(new CustomEvent('truckway:rota:changed', { detail: { estado: window.TruckwayEstado } }));
         window.TruckwayShowToast?.('Novo bloqueio na rota — recalculando uma alternativa segura…', 3500);
       }
       // se já houver uma rota calculada, recalcula considerando os bloqueios
       if (_origemCoords && _destinoCoords) {
-        _preservarViewportProximoCalculo = true;
         _debouncedRecalcular();
       }
     } catch (err) {
@@ -201,15 +188,29 @@
   //  DESENHAR ROTA NO MAPA
   // ══════════════════════════════════════════
 
-   function _desenharRota({ ajustarViewport = true } = {}) {
+   function _desenharRota() {
     const estado = window.TruckwayEstado;
     if (!_mapa || !_camadaRota) return;
 
     _camadaRota.clearLayers();
     if (!estado?.rotaGeoJSON) return;
 
-    // Exibe somente a rota final validada. A rota descartada continua no
-    // estado para diagnóstico, mas não cria uma segunda linha no mapa.
+    // Rota antiga: apenas uma referência visual do trecho que foi descartado
+    // porque cruzava um bloqueio. A rota azul abaixo é sempre a rota validada.
+    if (estado.avisoBloqueio && estado.rotaOriginalGeoJSON) {
+      L.geoJSON(estado.rotaOriginalGeoJSON, {
+        style: {
+          color: '#f97316',
+          weight: 4,
+          opacity: 0.78,
+          dashArray: '10 10',
+          lineJoin: 'round',
+          lineCap: 'round',
+        },
+      }).addTo(_camadaRota);
+    }
+
+    // Rota final
     L.geoJSON(estado.rotaGeoJSON, {
       style: {
         color: '#0c61eb',
@@ -229,10 +230,12 @@
 
     _adicionarPin(_destinoCoords, 'B', 'pin-rota--b', 'Destino');
 
-    if (ajustarViewport) {
-      const bounds = L.geoJSON(estado.rotaGeoJSON).getBounds();
-      if (bounds.isValid()) _mapa.fitBounds(bounds, { padding: [60, 60], animate: true });
+    const bounds = L.geoJSON(estado.rotaGeoJSON).getBounds();
+    if (estado.avisoBloqueio && estado.rotaOriginalGeoJSON) {
+      bounds.extend(L.geoJSON(estado.rotaOriginalGeoJSON).getBounds());
     }
+
+    _mapa.fitBounds(bounds, { padding: [60, 60], animate: true });
   }
 
   function _adicionarPin(coords, letra, classe, titulo) {
@@ -400,7 +403,7 @@
     // Busca ao clicar
     div.querySelector('.wp-busca-btn').addEventListener('click', async () => {
       const input = div.querySelector('.wp-input');
-      const result = await _buscarWaypoint(input, Number(div.dataset.idx));
+      const result = await _buscarWaypoint(input, idx);
       if (result && _origemCoords && _destinoCoords) _debouncedRecalcular();
     });
 
@@ -408,13 +411,13 @@
     div.querySelector('.wp-input').addEventListener('keydown', async (e) => {
       if (e.key !== 'Enter') return;
       const input = div.querySelector('.wp-input');
-      const result = await _buscarWaypoint(input, Number(div.dataset.idx));
+      const result = await _buscarWaypoint(input, idx);
       if (result && _origemCoords && _destinoCoords) _debouncedRecalcular();
     });
 
     // Remover parada
     div.querySelector('.wp-remover-btn').addEventListener('click', () => {
-      _waypointsCoords.splice(Number(div.dataset.idx), 1);
+      _waypointsCoords.splice(idx, 1);
       div.remove();
       // Renumera os restantes
       document.querySelectorAll('#lista-waypoints .rota-campo').forEach((el, i) => {
@@ -452,7 +455,17 @@
   //  ROTEAMENTO ORS (HGV) — N pontos
   // ══════════════════════════════════════════
 
-  function _converterRotaOSRM(route) {
+  async function _chamarOSRM(pontos) {
+    const coordinates = pontos.map((p) => `${p.lon},${p.lat}`).join(';');
+    const url = `https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=full&geometries=geojson&steps=true&continue_straight=true`;
+
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Serviço de rotas temporariamente indisponível.');
+
+    const data = await r.json();
+    if (!data.routes?.length) throw new Error('Nenhuma rota encontrada.');
+
+    const route = data.routes[0];
     return {
       type: 'FeatureCollection',
       features: [
@@ -478,29 +491,6 @@
     };
   }
 
-  async function _chamarOSRM(pontos, { alternativas = false, retornarAlternativas = false } = {}) {
-    const coordinates = pontos.map((p) => `${p.lon},${p.lat}`).join(';');
-    const parametros = new URLSearchParams({
-      overview: 'full',
-      geometries: 'geojson',
-      steps: 'true',
-      // Pontos artificiais de desvio precisam poder virar na esquina mais
-      // próxima; forçar seguir reto aqui era uma das causas dos grandes laços.
-      continue_straight: 'false',
-    });
-    if (alternativas) parametros.set('alternatives', '3');
-    const url = `https://router.project-osrm.org/route/v1/driving/${coordinates}?${parametros}`;
-
-    const r = await fetch(url);
-    if (!r.ok) throw new Error('Serviço de rotas temporariamente indisponível.');
-
-    const data = await r.json();
-    if (!data.routes?.length) throw new Error('Nenhuma rota encontrada.');
-
-    const rotas = data.routes.map(_converterRotaOSRM);
-    return retornarAlternativas ? rotas : rotas[0];
-  }
-
   function _formatOSRMStep(step) {
     const maneuver = step.maneuver || {};
     const name = step.name ? ` ${step.name}` : '';
@@ -512,10 +502,10 @@
   //  BLOQUEIOS — interseção e conversão para ORS
   // ══════════════════════════════════════════
 
-  // A tolerância precisa cobrir a largura da pista e a imprecisão do toque,
-  // mas não pode englobar uma rua paralela da quadra ao lado.
-  const RAIO_INTERSECCAO_BLOQUEIO_M = 15;
-  const MARGEM_SEGURANCA_BLOQUEIO_M = 25;
+  // O motorista marca o trecho manualmente, portanto usamos uma tolerância
+  // compatível com a largura da via e pequenas imprecisões no toque do mapa.
+  const RAIO_INTERSECCAO_BLOQUEIO_M = 60;
+  const MARGEM_SEGURANCA_BLOQUEIO_M = 100;
 
   function _calcularDistanciaRota(lat1, lon1, lat2, lon2) {
     const R = 6371000;
@@ -565,9 +555,7 @@
       const bloqueioSalvo = await window.BloqueiosDB.adicionar(feature);
       const bloqueios = [..._obterBloqueiosAtuais(), bloqueioSalvo];
       window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: bloqueios };
-      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', {
-        detail: { geojson: window.TruckwayBloqueiosGeoJSON, acao: 'adicionar', bloqueioId: bloqueioSalvo.id },
-      }));
+      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', { detail: { geojson: window.TruckwayBloqueiosGeoJSON } }));
       return true;
     } catch (erro) {
       console.warn('[Rota] não foi possível salvar o bloqueio', erro);
@@ -620,16 +608,16 @@
       nome.textContent = `${/Polygon/.test(bloqueio.geometry?.type || '') ? 'Área' : 'Trecho'} bloqueado ${indice + 1}`;
       const acoes = document.createElement('span'); acoes.className = 'rota-painel-bloqueios__acoes';
       const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'rota-painel-bloqueios__ver'; ver.textContent = 'Ver';
-      ver.addEventListener('click', () => _verBloqueioRota(bloqueio.id));
+      ver.addEventListener('click', () => _verBloqueioRota(indice));
       const remover = document.createElement('button'); remover.type = 'button'; remover.textContent = 'Remover';
-      remover.addEventListener('click', () => { void _removerBloqueioDaRota(bloqueio.id); });
+      remover.addEventListener('click', () => _removerBloqueioDaRota(indice));
       acoes.append(ver, remover); item.append(nome, acoes); painel.appendChild(item);
     });
   }
 
-  function _verBloqueioRota(id) {
+  function _verBloqueioRota(indice) {
     if (!_mapa) return;
-    const bloqueio = _obterBloqueiosAtuais().find((item) => String(item.id) === String(id));
+    const bloqueio = _obterBloqueiosAtuais()[indice];
     if (!bloqueio?.geometry) return;
     try {
       const limites = L.geoJSON(bloqueio).getBounds();
@@ -637,25 +625,20 @@
     } catch (erro) { console.warn('[Rota] não foi possível localizar o bloqueio', erro); }
   }
 
-  async function _removerBloqueioDaRota(id) {
+  async function _removerBloqueioDaRota(indice) {
     try {
       const salvos = _obterBloqueiosAtuais();
-      const bloqueio = salvos.find((item) => String(item.id) === String(id));
+      const bloqueio = salvos[indice];
       if (!bloqueio) return false;
       if (typeof window.TruckwayRemoverBloqueio === 'function') return await window.TruckwayRemoverBloqueio(bloqueio.id);
       if (!window.BloqueiosDB) throw new Error(window.TruckwaySupabaseErro || 'Supabase indisponível.');
       await window.BloqueiosDB.remover(bloqueio.id);
-      const restantes = salvos.filter((item) => String(item.id) !== String(bloqueio.id));
-      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: restantes };
-      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', {
-        detail: { geojson: window.TruckwayBloqueiosGeoJSON, acao: 'remover', bloqueioId: bloqueio.id },
-      }));
+      salvos.splice(indice, 1);
+      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: salvos };
+      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', { detail: { geojson: window.TruckwayBloqueiosGeoJSON } }));
       window.TruckwayShowToast?.('Bloqueio removido.');
       return true;
-    } catch (erro) {
-      console.warn('[Rota] não foi possível remover o bloqueio', erro);
-      return false;
-    }
+    } catch (erro) { console.warn('[Rota] não foi possível remover o bloqueio', erro); }
   }
 
   function _iniciarDesenhoBloqueioRota() {
@@ -796,46 +779,6 @@
     return bloqueios.filter((b) => _bloqueioCruzaRota(routeCoords, b));
   }
 
-  function _individualizarRotas(respostas) {
-    const rotas = [];
-    const adicionar = (resposta) => {
-      if (Array.isArray(resposta)) {
-        resposta.forEach(adicionar);
-        return;
-      }
-      if (resposta?.type === 'FeatureCollection' && Array.isArray(resposta.features)) {
-        resposta.features.forEach((feature) => {
-          if (feature?.geometry?.type === 'LineString') {
-            rotas.push({ type: 'FeatureCollection', features: [feature] });
-          }
-        });
-      } else if (resposta?.type === 'Feature' && resposta.geometry?.type === 'LineString') {
-        rotas.push({ type: 'FeatureCollection', features: [resposta] });
-      }
-    };
-    adicionar(respostas);
-    return rotas;
-  }
-
-  // Toda resposta é validada primeiro. Entre as alternativas realmente
-  // seguras, ganha a menor distância e, em caso de empate, a menor duração.
-  function _selecionarMelhorRotaSegura(respostas, bloqueios = []) {
-    const geometrias = new Set();
-    return _individualizarRotas(respostas)
-      .filter((rota) => {
-        const geometria = JSON.stringify(rota.features[0]?.geometry?.coordinates || []);
-        if (!geometria || geometrias.has(geometria)) return false;
-        geometrias.add(geometria);
-        return !_encontrarBloqueiosNaRota(rota, bloqueios).length;
-      })
-      .sort((rotaA, rotaB) => {
-        const resumoA = rotaA.features[0]?.properties?.summary || {};
-        const resumoB = rotaB.features[0]?.properties?.summary || {};
-        return (Number(resumoA.distance) || Infinity) - (Number(resumoB.distance) || Infinity)
-          || (Number(resumoA.duration) || Infinity) - (Number(resumoB.duration) || Infinity);
-      })[0] || null;
-  }
-
   function _bloqueioParaPoligono(feature, margemMetros = MARGEM_SEGURANCA_BLOQUEIO_M) {
     const geom = feature?.geometry;
     if (!geom) return null;
@@ -907,21 +850,22 @@
     return poligonos.length ? { type: 'MultiPolygon', coordinates: poligonos } : null;
   }
 
-  // Tenta recalcular no ORS usando margens urbanas crescentes.
-  async function _tentarORSComMargens(pontosValidos, bloqueiosParaEvitar, bloqueiosParaValidar = bloqueiosParaEvitar) {
-    if ((!Config.ORS_PROXY_URL && !Config.ORS_API_KEY) || _orsIndisponivel || _orsFalhouNesteCalculo) return null;
-    const margens = [25, 40, 60, 90];
+  // Tenta recalcular no ORS usando margens crescentes e subconjuntos de bloqueios
+  async function _tentarORSComMargens(pontosValidos, bloqueiosNaRota) {
+    if ((!Config.ORS_PROXY_URL && !Config.ORS_API_KEY) || _orsIndisponivel) return null;
+    const margens = [60, 100, 160, 260];
 
     // Todas as tentativas precisam considerar todos os bloqueios envolvidos.
     // Retirar um deles (como o cÃ³digo anterior fazia) podia devolver uma rota insegura.
     async function tentarCom(margem) {
-      const avoid = _bloqueiosParaAvoidPolygons(bloqueiosParaEvitar, margem);
+      const avoid = _bloqueiosParaAvoidPolygons(bloqueiosNaRota, margem);
       if (!avoid) return null;
       try {
         const rota = await _chamarORS(pontosValidos, _dimAtual, avoid, false);
-        return _selecionarMelhorRotaSegura(rota, bloqueiosParaValidar);
+        const cruzam = _encontrarBloqueiosNaRota(rota, bloqueiosNaRota);
+        if (!cruzam.length) return rota;
       } catch (e) {
-        // Continue apenas com as outras margens configuradas.
+        // continue tentando outras margens/subsets
       }
       return null;
     }
@@ -944,94 +888,49 @@
     let coords = [];
     if (geom.type === 'Polygon') coords = geom.coordinates[0];
     else if (geom.type === 'LineString') coords = geom.coordinates;
-    else if (geom.type === 'MultiLineString') coords = geom.coordinates.flat();
-    else if (geom.type === 'MultiPolygon') coords = geom.coordinates.flat(2);
     if (!coords.length) return null;
     let sx = 0, sy = 0;
     coords.forEach(c => { sx += c[0]; sy += c[1]; });
     return [sx / coords.length, sy / coords.length]; // [lon, lat]
   }
 
-  function _posicaoMaisProximaNaRota(routeCoords, lon, lat, inicio = 0) {
-    let melhor = { idx: Math.max(0, inicio), t: 0, ordem: Math.max(0, inicio), distancia: Infinity };
-    const primeiro = Math.min(Math.max(0, inicio), Math.max(0, routeCoords.length - 2));
-    for (let i = primeiro; i < routeCoords.length - 1; i++) {
+  function _nearestSegmentIndex(routeCoords, lon, lat) {
+    let best = { idx: 0, dist: Infinity };
+    for (let i = 0; i < routeCoords.length - 1; i++) {
       const [lonA, latA] = routeCoords[i];
       const [lonB, latB] = routeCoords[i + 1];
-      const dx = lonB - lonA;
-      const dy = latB - latA;
-      const tamanho2 = dx * dx + dy * dy;
-      const t = tamanho2 ? Math.max(0, Math.min(1, ((lon - lonA) * dx + (lat - latA) * dy) / tamanho2)) : 0;
-      const projLon = lonA + t * dx;
-      const projLat = latA + t * dy;
-      const distancia = _calcularDistanciaRota(lat, lon, projLat, projLon);
-      if (distancia < melhor.distancia) melhor = { idx: i, t, ordem: i + t, distancia };
+      const d = _distanciaPontoSegmentoRota(lat, lon, latA, lonA, latB, lonB);
+      if (d < best.dist) { best = { idx: i, dist: d }; }
     }
-    return melhor;
+    return best.idx;
   }
 
-  function _padroesDeLado(quantidade) {
-    if (quantidade <= 0) return [];
-    if (quantidade <= 2) {
-      return Array.from({ length: 2 ** quantidade }, (_, mascara) =>
-        Array.from({ length: quantidade }, (__, indice) => (mascara & (1 << indice) ? 1 : -1))
-      );
-    }
-    return [
-      Array(quantidade).fill(-1),
-      Array(quantidade).fill(1),
-      Array.from({ length: quantidade }, (_, indice) => (indice % 2 ? 1 : -1)),
-      Array.from({ length: quantidade }, (_, indice) => (indice % 2 ? -1 : 1)),
-    ];
+  function _gerarCandidatesParaBloqueio(routeCoords, bloqueioFeature, margemMetros = 220) {
+    const centro = _centroideFeature(bloqueioFeature);
+    if (!centro) return [];
+    const [clon, clat] = centro;
+    const segIdx = _nearestSegmentIndex(routeCoords, clon, clat);
+    const [lonA, latA] = routeCoords[segIdx];
+    const [lonB, latB] = routeCoords[segIdx + 1] || routeCoords[segIdx];
+
+    const dx = lonB - lonA;
+    const dy = latB - latA;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const margemLat = margemMetros / 111320;
+    const margemLon = margemMetros / (111320 * Math.max(0.15, Math.cos(clat * Math.PI / 180)));
+
+    // dois candidatos (lado esquerdo/direito do segmento)
+    const cand1 = { lon: clon + nx * margemLon, lat: clat + ny * margemLat };
+    const cand2 = { lon: clon - nx * margemLon, lat: clat - ny * margemLat };
+    return [cand1, cand2];
   }
 
-  function _intercalarDesviosComWaypoints(pontosOriginais, desvios, routeCoords) {
-    const eventos = desvios.map((desvio) => ({
-      ordem: desvio.ordem,
-      prioridade: 1,
-      pontos: desvio.pontos,
-    }));
-
-    let inicioBusca = 0;
-    pontosOriginais.slice(1, -1).forEach((ponto) => {
-      const posicao = _posicaoMaisProximaNaRota(routeCoords, ponto.lon, ponto.lat, inicioBusca);
-      inicioBusca = posicao.idx;
-      eventos.push({ ordem: posicao.ordem, prioridade: 0, pontos: [ponto] });
-    });
-
-    eventos.sort((a, b) => a.ordem - b.ordem || a.prioridade - b.prioridade);
-    return [
-      pontosOriginais[0],
-      ...eventos.flatMap((evento) => evento.pontos),
-      pontosOriginais[pontosOriginais.length - 1],
-    ];
-  }
-
-  async function _tentarRerouteHeuristico(
-    pontosOriginais,
-    routeBaseGeoJSON,
-    bloqueiosParaDesviar,
-    bloqueiosParaValidar = bloqueiosParaDesviar
-  ) {
+  async function _tentarRerouteHeuristico(pontosOriginais, routeBaseGeoJSON, bloqueios) {
     try {
       const routeCoords = routeBaseGeoJSON?.features?.[0]?.geometry?.coordinates || [];
       if (!routeCoords.length) return null;
-
-      let melhorDireta = null;
-      try {
-        const alternativasDiretas = await _chamarOSRM(pontosOriginais, {
-          alternativas: true,
-          retornarAlternativas: true,
-        });
-        melhorDireta = _selecionarMelhorRotaSegura(alternativasDiretas, bloqueiosParaValidar);
-      } catch (erro) {
-        console.warn('[Rota] OSRM não forneceu alternativas diretas', erro);
-      }
-
-      const bloqueiosAtivos = (bloqueiosParaDesviar || []).filter((bloqueio) =>
-        _bloqueioCruzaRota(routeCoords, bloqueio)
-      );
-      if (!bloqueiosAtivos.length) return melhorDireta;
 
       // O fallback do OSRM nÃ£o possui `avoid_polygons`. Para cada bloqueio,
       // forÃ§amos dois pontos — antes e depois dele — no mesmo lado da via.
@@ -1041,10 +940,9 @@
         const centro = _centroideFeature(bloqueio);
         if (!centro) return null;
         const [lon, lat] = centro;
-        const posicao = _posicaoMaisProximaNaRota(routeCoords, lon, lat);
-        const idx = posicao.idx;
-        const [lonA, latA] = routeCoords[Math.max(0, idx - 4)];
-        const [lonB, latB] = routeCoords[Math.min(routeCoords.length - 1, idx + 5)];
+        const idx = _nearestSegmentIndex(routeCoords, lon, lat);
+        const [lonA, latA] = routeCoords[idx];
+        const [lonB, latB] = routeCoords[idx + 1] || routeCoords[idx];
         const escalaLon = 111320 * Math.max(0.15, Math.cos(lat * Math.PI / 180));
         const escalaLat = 111320;
         const dxMetros = (lonB - lonA) * escalaLon;
@@ -1054,47 +952,38 @@
         const ty = dyMetros / tamanho;
         const nx = -ty;
         const ny = tx;
-        const coordenadasBloqueio = bloqueio.geometry?.type === 'LineString'
-          ? bloqueio.geometry.coordinates
-          : [];
-        const metadeDoTrecho = coordenadasBloqueio.reduce((maior, coordenada) =>
-          Math.max(maior, _calcularDistanciaRota(lat, lon, coordenada[1], coordenada[0])), 0
-        );
-        const longitudinal = Math.max(45, Math.min(240, metadeDoTrecho + 35));
         return {
-          ordem: posicao.ordem,
+          idx,
           pontos: [
-            { lon: lon + (-tx * longitudinal + nx * lado * metros) / escalaLon, lat: lat + (-ty * longitudinal + ny * lado * metros) / escalaLat },
-            { lon: lon + ( tx * longitudinal + nx * lado * metros) / escalaLon, lat: lat + ( ty * longitudinal + ny * lado * metros) / escalaLat },
+            { lon: lon + (-tx * metros + nx * lado * metros) / escalaLon, lat: lat + (-ty * metros + ny * lado * metros) / escalaLat },
+            { lon: lon + ( tx * metros + nx * lado * metros) / escalaLon, lat: lat + ( ty * metros + ny * lado * metros) / escalaLat },
           ],
         };
       }
 
-      const padroes = _padroesDeLado(bloqueiosAtivos.length);
-      for (const margem of [40, 65, 100]) {
-        const respostasDaMargem = [];
-        for (const lados of padroes) {
-          const desvios = bloqueiosAtivos
-            .map((bloqueio, indice) => pontosDoLado(bloqueio, margem, lados[indice]))
-            .filter(Boolean);
-          if (!desvios.length) continue;
-          const pontosTentativa = _intercalarDesviosComWaypoints(pontosOriginais, desvios, routeCoords);
-          try {
-            respostasDaMargem.push(await _chamarOSRM(pontosTentativa, {
-              alternativas: true,
-              retornarAlternativas: true,
-            }));
-          } catch (err) {
-            console.warn('[Rota] tentativa heurística falhou', err);
-          }
+      const attempts = [];
+      for (const margem of [180, 300, 500, 800]) {
+        for (const lado of [-1, 1]) {
+          const desvio = bloqueios.map((b) => pontosDoLado(b, margem, lado)).filter(Boolean)
+            .sort((a, b) => a.idx - b.idx).flatMap((item) => item.pontos);
+          if (desvio.length) attempts.push(desvio);
         }
-        const melhorDaMargem = _selecionarMelhorRotaSegura(
-          [melhorDireta, respostasDaMargem],
-          bloqueiosParaValidar
-        );
-        if (melhorDaMargem) {
-          console.log(`[Rota] melhor desvio seguro encontrado com margem de ${margem} m.`);
-          return melhorDaMargem;
+      }
+
+      for (const attempt of attempts) {
+        if (!attempt.length) continue;
+        // inserir candidatos entre origem e destino (após origem)
+        const pontosTentativa = [pontosOriginais[0], ...attempt, ...pontosOriginais.slice(1)];
+        try {
+          const tentativa = await _chamarOSRM(pontosTentativa);
+          // verificar se essa rota resultante ainda cruza algum bloqueio
+          const bloqueiosNaRotaTent = _encontrarBloqueiosNaRota(tentativa, bloqueios);
+          if (!bloqueiosNaRotaTent.length) {
+            console.log('[Rota] reroute heurístico bem-sucedido com waypoints', attempt);
+            return tentativa;
+          }
+        } catch (err) {
+          console.warn('[Rota] tentativa heurística falhou', err);
         }
       }
     } catch (e) {
@@ -1103,12 +992,9 @@
     return null;
   }
 
-  async function _chamarORS(pontos, dim, avoidFeatures = null, permitirFallbackOSRM = true) {
+    async function _chamarORS(pontos, dim, avoidFeatures = null, permitirFallbackOSRM = true) {
     const usarProxyORS = Boolean(Config.ORS_PROXY_URL);
-    if ((!usarProxyORS && !Config.ORS_API_KEY) || _orsIndisponivel || _orsFalhouNesteCalculo) {
-      if (!permitirFallbackOSRM) {
-        throw new Error('OpenRouteService indisponível para este recálculo.');
-      }
+    if ((!usarProxyORS && !Config.ORS_API_KEY) || _orsIndisponivel) {
       console.warn('[Truckway/Rota] ORS_API_KEY ausente — usando fallback OSRM.');
       return _chamarOSRM(pontos);
     }
@@ -1118,7 +1004,6 @@
     try {
       const body = {
         coordinates,
-        preference: avoidFeatures ? 'shortest' : 'recommended',
         options: {
           vehicle_type: 'hgv',
           profile_params: {
@@ -1155,18 +1040,13 @@
       });
 
       if (!r.ok) {
-        if ([401, 403, 404].includes(r.status)) _orsIndisponivel = true;
+        if (r.status === 401 || r.status === 403) _orsIndisponivel = true;
         const err = await r.json().catch(() => ({}));
-        const erroRota = new Error(err?.error?.message || `Erro ${r.status}`);
-        erroRota.status = r.status;
-        throw erroRota;
+        throw new Error(err?.error?.message || `Erro ${r.status}`);
       }
 
       return r.json();
     } catch (error) {
-      if (!Number.isFinite(error?.status) || error.status === 429 || error.status >= 500) {
-        _orsFalhouNesteCalculo = true;
-      }
       if (!permitirFallbackOSRM) {
         throw error;
       }
@@ -1177,16 +1057,12 @@
 
   async function _onCalcular() {
     const versaoDesteCalculo = ++_versaoCalculo;
-    _orsFalhouNesteCalculo = false;
     _esconderErro();
 
     if (!_origemCoords || !_destinoCoords) {
       _mostrarErro('Busque e confirme a origem e o destino primeiro.');
       return;
     }
-
-    const preservarViewport = _preservarViewportProximoCalculo;
-    _preservarViewportProximoCalculo = false;
 
     _setBotao('calculando');
 
@@ -1197,10 +1073,6 @@
     ];
 
     try {
-      if (window.TruckwayBloqueiosProntos) {
-        await window.TruckwayBloqueiosProntos;
-        if (versaoDesteCalculo !== _versaoCalculo) return;
-      }
       const bloqueios = _obterBloqueiosAtuais();
 
       // 1) calcula a rota base normalmente
@@ -1221,15 +1093,15 @@
       let rotaOriginal = null;
       let avisoBloqueio = false;
 
-      // 3) gera o desvio para os bloqueios atingidos e valida contra todos.
+      // 3) se houver cruzamento real, recalcula desviando só os bloqueios envolvidos
       if (bloqueiosNaRota.length) {
-        const avoidPolygons = _bloqueiosParaAvoidPolygons(bloqueios);
+        const avoidPolygons = _bloqueiosParaAvoidPolygons(bloqueiosNaRota);
 
         if (avoidPolygons) {
           try {
             rotaOriginal = rotaBase;
-            // O ORS recebe todos os polígonos para não desviar sobre outro bloqueio.
-            const tentativaORS = await _tentarORSComMargens(pontosValidos, bloqueios, bloqueios);
+            // tenta recalcular com ORS usando margens e subconjuntos para evitar múltiplos bloqueios
+            const tentativaORS = await _tentarORSComMargens(pontosValidos, bloqueiosNaRota);
             if (versaoDesteCalculo !== _versaoCalculo) return;
             if (tentativaORS) {
               rotaFinal = tentativaORS;
@@ -1238,12 +1110,7 @@
             } else {
               // se falhou no ORS, tenta fallback heurístico OSRM
               console.log('[Rota] ORS não retornou rota válida para todos os bloqueios; tentando fallback heurístico (OSRM + waypoints).');
-              const tentativaHeur = await _tentarRerouteHeuristico(
-                pontosValidos,
-                rotaBase,
-                bloqueiosNaRota,
-                bloqueios
-              );
+              const tentativaHeur = await _tentarRerouteHeuristico(pontosValidos, rotaBase, bloqueiosNaRota);
               if (versaoDesteCalculo !== _versaoCalculo) return;
               if (tentativaHeur) {
                 rotaFinal = tentativaHeur;
@@ -1268,13 +1135,13 @@
 
       const feature = rotaFinal.features[0];
       if (versaoDesteCalculo !== _versaoCalculo) return;
-      const bloqueiosNaRotaFinal = _encontrarBloqueiosNaRota(rotaFinal, bloqueios);
+      const bloqueiosNaRotaFinal = _encontrarBloqueiosNaRota(rotaFinal, bloqueiosNaRota);
       if (bloqueiosNaRotaFinal.length) {
         throw new Error('A alternativa calculada ainda cruza um bloqueio e foi descartada por segurança.');
       }
       // Só preserve a rota antiga se ela for comprovadamente a rota descartada.
       // Isso evita exibir uma linha duplicada ou uma referência fora de contexto.
-      const rotaAntigaCruzaBloqueio = rotaOriginal && _encontrarBloqueiosNaRota(rotaOriginal, bloqueios).length > 0;
+      const rotaAntigaCruzaBloqueio = rotaOriginal && _encontrarBloqueiosNaRota(rotaOriginal, bloqueiosNaRota).length > 0;
       if (!rotaAntigaCruzaBloqueio) {
         rotaOriginal = null;
         avisoBloqueio = false;
@@ -1307,20 +1174,14 @@
         destinoCoords: _destinoCoords,
         waypoints: _waypointsCoords.filter(Boolean),
         avisoBloqueio,
-        bloqueiosNaRota: bloqueiosNaRotaFinal,
+        bloqueiosNaRota: bloqueiosNaRota || [],
       };
 
       try {
-        window.dispatchEvent(new CustomEvent('truckway:rota:changed', {
-          detail: {
-            estado: window.TruckwayEstado,
-            preservarViewport,
-            motivo: preservarViewport ? 'bloqueios' : 'calculo',
-          },
-        }));
+        window.dispatchEvent(new CustomEvent('truckway:rota:changed', { detail: { estado: window.TruckwayEstado } }));
       } catch (e) { /* ignore environments without CustomEvent support */ }
 
-      _desenharRota({ ajustarViewport: !preservarViewport });
+      _desenharRota();
       _mostrarResultado(resumo);
       _setBotao('idle');
 
