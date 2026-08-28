@@ -31,9 +31,6 @@
   let _layerTile     = null;          // referência à camada de tiles
   let _desenhoBloqueio = null;
   let _canalBloqueios = null;
-  let _versaoBloqueios = 0;
-  let _sequenciaSincronizacaoBloqueios = 0;
-  let _filaMutacoesBloqueios = Promise.resolve();
 
   const COORDS_PADRAO = [-22.2568, -45.7036]; // Inatel
 
@@ -119,12 +116,8 @@
     _adicionarPOIs();
     _mapa.on('zoomend', _atualizarEscalaPOIs);
     _atualizarEscalaPOIs();
-    // A carga central começa quando o módulo é aberto. Ao recriar o mapa,
-    // apenas desenhe o estado já sincronizado, sem duplicar a consulta/realtime.
-    void Promise.resolve(window.TruckwayBloqueiosProntos).then(() => {
-      _desenharBloqueios();
-      _desenharRotaExterna({ detail: { estado: window.TruckwayEstado, preservarViewport: true } });
-    });
+    // carregar e desenhar bloqueios salvos
+    void _carregarBloqueios();
     _adicionarBotaoModoNoturno();
     _adicionarBotaoCentralizar();
     if (_mapaProntoResolve) {
@@ -141,20 +134,10 @@
     }
   }
 
-  function _publicarBloqueios() {
-    window.TruckwayBloqueiosGeoJSON = {
-      type: 'FeatureCollection',
-      features: [..._bloqueios],
-    };
-  }
-
-  // O Supabase é a persistência; esta função confirma de uma só vez o estado
-  // local apenas depois de uma leitura ou mutação remota bem-sucedida.
-  function _salvarBloqueios(proximosBloqueios) {
-    _bloqueios = _normalizarColecaoBloqueios(proximosBloqueios);
-    _versaoBloqueios++;
-    _publicarBloqueios();
-    return [..._bloqueios];
+  function _salvarBloqueios() {
+    // A persistência é feita pelo Supabase em _adicionarBloqueio/_removerBloqueioByIndex.
+    // expõe versão atual para roteamento
+    window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: _bloqueios || [] };
   }
 
   function _coordenadaValida(coordenada) {
@@ -201,54 +184,10 @@
 
     return {
       type: 'Feature',
-      id: entrada.id !== undefined && entrada.id !== null
-        ? String(entrada.id)
-        : `bloqueio-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: entrada.id || `bloqueio-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       properties: { ...(entrada.properties || {}), via_bloqueada: true },
       geometry: { type: geometry.type, coordinates },
     };
-  }
-
-  function _normalizarColecaoBloqueios(dados) {
-    if (!Array.isArray(dados)) return [];
-    const ids = new Set();
-    const geometrias = new Set();
-    const normalizados = [];
-
-    dados.forEach((entrada) => {
-      const bloqueio = _normalizarBloqueio(entrada);
-      if (!bloqueio) return;
-      const id = String(bloqueio.id);
-      const geometria = JSON.stringify(bloqueio.geometry);
-      if (ids.has(id) || geometrias.has(geometria)) return;
-      ids.add(id);
-      geometrias.add(geometria);
-      normalizados.push(bloqueio);
-    });
-    return normalizados;
-  }
-
-  // Revalida a cópia privada contra a fonte central antes de cada mutação.
-  // A checagem de versão impede uma resposta antiga de sobrescrever um commit
-  // local mais novo quando o realtime e uma ação do usuário acontecem juntos.
-  async function _sincronizarBloqueiosDoBanco() {
-    if (!window.BloqueiosDB) {
-      throw new Error(window.TruckwaySupabaseErro || 'Supabase indisponível.');
-    }
-    const versaoNoInicio = _versaoBloqueios;
-    const sequencia = ++_sequenciaSincronizacaoBloqueios;
-    const dados = await window.BloqueiosDB.listar();
-    if (sequencia !== _sequenciaSincronizacaoBloqueios || versaoNoInicio !== _versaoBloqueios) {
-      return [..._bloqueios];
-    }
-    return _salvarBloqueios(dados);
-  }
-
-  function _enfileirarMutacaoBloqueios(mutacao) {
-    const executar = () => Promise.resolve().then(mutacao);
-    const resultado = _filaMutacoesBloqueios.then(executar, executar);
-    _filaMutacoesBloqueios = resultado.then(() => undefined, () => undefined);
-    return resultado;
   }
 
   function _resetMapaProntoPromise() {
@@ -263,26 +202,17 @@
     return _mapaProntoPromise;
   }
 
-  async function _carregarBloqueios({ preservarViewport = false } = {}) {
+  async function _carregarBloqueios() {
     try {
-      await _sincronizarBloqueiosDoBanco();
-    } catch (e) {
-      console.warn('Não foi possível carregar bloqueios:', e.message || e);
-      _publicarBloqueios();
-    }
+      if (!window.BloqueiosDB) throw new Error(window.TruckwaySupabaseErro || 'Supabase indisponível.');
+      const dados = await window.BloqueiosDB.listar();
+      _bloqueios = dados.map(_normalizarBloqueio).filter(Boolean);
+    } catch (e) { console.warn('Não foi possível carregar bloqueios:', e.message || e); _bloqueios = []; }
     _desenharBloqueios();
-    _emitBloqueiosChanged({ acao: 'sincronizar' });
+    _emitBloqueiosChanged();
     // desenhar rota vinda da aba Rota (se existir)
-    _desenharRotaExterna({ detail: { estado: window.TruckwayEstado, preservarViewport } });
-    if (!_canalBloqueios && window.BloqueiosDB) {
-      try {
-        _canalBloqueios = window.BloqueiosDB.assinarAoVivo(() => {
-          void _carregarBloqueios({ preservarViewport: true });
-        });
-      } catch (erro) {
-        console.warn('Não foi possível acompanhar bloqueios em tempo real:', erro.message || erro);
-      }
-    }
+    _desenharRotaExterna();
+    if (!_canalBloqueios && window.BloqueiosDB) _canalBloqueios = window.BloqueiosDB.assinarAoVivo(() => { void _carregarBloqueios(); });
   }
 
   function _desenharBloqueios() {
@@ -293,7 +223,7 @@
     // L.geoJSON renderiza todos os tipos suportados (LineString, MultiLineString,
     // Polygon e MultiPolygon) de maneira consistente. O desenho manual anterior
     // ignorava geometrias válidas e deixava itens aparentarem desaparecer.
-    _bloqueios.forEach((feat) => {
+    (_bloqueios || []).forEach((feat, idx) => {
       try {
         const ehArea = /Polygon/.test(feat.geometry?.type || '');
         L.geoJSON(feat, {
@@ -305,7 +235,7 @@
           onEachFeature: (_, layer) => {
             // O Leaflet pode recriar o DOM do popup. Um elemento novo a cada
             // abertura mantém o listener de remoção confiável.
-            layer.bindPopup(() => _criarPopupBloqueio(feat.id, ehArea), { closeButton: true });
+            layer.bindPopup(() => _criarPopupBloqueio(idx, ehArea), { closeButton: true });
             layer.on('click', () => layer.openPopup());
           },
         }).addTo(_camadaBloqueios);
@@ -314,7 +244,7 @@
     _atualizarPainelBloqueios();
   }
 
-  function _criarPopupBloqueio(id, ehArea) {
+  function _criarPopupBloqueio(idx, ehArea) {
     const popup = document.createElement('div');
     popup.className = 'popup-bloqueio';
     const titulo = document.createElement('strong');
@@ -328,7 +258,7 @@
     remover.addEventListener('click', (evento) => {
       evento.preventDefault();
       evento.stopPropagation();
-      void _removerBloqueio(id);
+      _removerBloqueioByIndex(idx);
       _mapa?.closePopup();
     });
     popup.append(titulo, descricao, remover);
@@ -336,67 +266,43 @@
   }
 
   // Adiciona um bloqueio (feature GeoJSON) e redesenha
-  function _adicionarBloqueio(feature) {
-    return _enfileirarMutacaoBloqueios(async () => {
-      const bloqueio = _normalizarBloqueio(feature);
-      let bloqueioConfirmado = null;
-      if (!bloqueio) {
-        _exibirToast('Bloqueio inválido: marque ao menos dois pontos na via ou uma área fechada.');
-        return false;
-      }
-      try {
-        await _sincronizarBloqueiosDoBanco();
-        const candidatos = _normalizarColecaoBloqueios([..._bloqueios, bloqueio]);
-        if (candidatos.length === _bloqueios.length) {
-          _exibirToast('Este bloqueio já está marcado.');
-          return false;
-        }
-
-        const bloqueioSalvo = _normalizarBloqueio(await window.BloqueiosDB.adicionar(bloqueio));
-        if (!bloqueioSalvo) throw new Error('O banco retornou um bloqueio inválido.');
-        _salvarBloqueios([..._bloqueios, bloqueioSalvo]);
-        bloqueioConfirmado = bloqueioSalvo;
-      } catch (erro) {
-        console.warn('Não foi possível adicionar bloqueio:', erro);
-        _exibirToast(erro.message || 'Não foi possível salvar o bloqueio.');
-        return false;
-      }
-      _desenharBloqueios();
-      _exibirToast('Bloqueio adicionado.');
-      try { _emitBloqueiosChanged({ acao: 'adicionar', bloqueioId: bloqueioConfirmado.id }); } catch (e) {}
-      return true;
-    });
+  async function _adicionarBloqueio(feature) {
+    const bloqueio = _normalizarBloqueio(feature);
+    if (!bloqueio) {
+      _exibirToast('Bloqueio inválido: marque ao menos dois pontos na via ou uma área fechada.');
+      return false;
+    }
+    try {
+      if (!window.BloqueiosDB) throw new Error(window.TruckwaySupabaseErro || 'Supabase indisponível.');
+      const bloqueioSalvo = await window.BloqueiosDB.adicionar(bloqueio);
+      _bloqueios.push(_normalizarBloqueio(bloqueioSalvo));
+    } catch (erro) {
+      console.warn('Não foi possível adicionar bloqueio:', erro);
+      _exibirToast(erro.message || 'Não foi possível salvar o bloqueio.');
+      return false;
+    }
+    _desenharBloqueios();
+    _exibirToast('Bloqueio adicionado.');
+    // notifica outros módulos (rota.js) que os bloqueios mudaram
+    try { _emitBloqueiosChanged(); } catch (e) {}
+    return true;
   }
 
-  function _removerBloqueio(idOuIndice) {
-    return _enfileirarMutacaoBloqueios(async () => {
-      try {
-        await _sincronizarBloqueiosDoBanco();
-      } catch (erro) {
-        console.warn('Não foi possível sincronizar bloqueios antes da remoção:', erro);
-        _exibirToast(erro.message || 'Não foi possível atualizar os bloqueios.');
-        return false;
-      }
-
-      const indice = typeof idOuIndice === 'number'
-        ? idOuIndice
-        : _bloqueios.findIndex((bloqueio) => String(bloqueio.id) === String(idOuIndice));
-      if (indice < 0 || indice >= _bloqueios.length) return false;
-      const removido = _bloqueios[indice];
-
-      try {
-        await window.BloqueiosDB.remover(removido.id);
-        _salvarBloqueios(_bloqueios.filter((bloqueio) => String(bloqueio.id) !== String(removido.id)));
-      } catch (erro) {
-        console.warn('Não foi possível remover bloqueio:', erro);
-        _exibirToast(erro.message || 'Você não pode remover este bloqueio.');
-        return false;
-      }
-      _desenharBloqueios();
-      _exibirToast('Bloqueio removido.');
-      try { _emitBloqueiosChanged({ acao: 'remover', bloqueioId: removido.id }); } catch (e) {}
-      return true;
-    });
+  async function _removerBloqueioByIndex(idx) {
+    if (typeof idx !== 'number' || idx < 0 || idx >= _bloqueios.length) return false;
+    try {
+      if (!window.BloqueiosDB) throw new Error(window.TruckwaySupabaseErro || 'Supabase indisponível.');
+      await window.BloqueiosDB.remover(_bloqueios[idx].id);
+    } catch (erro) {
+      console.warn('Não foi possível remover bloqueio:', erro);
+      _exibirToast(erro.message || 'Você não pode remover este bloqueio.');
+      return false;
+    }
+    _bloqueios.splice(idx, 1);
+    _desenharBloqueios();
+    _exibirToast('Bloqueio removido.');
+    try { _emitBloqueiosChanged(); } catch (e) {}
+    return true;
   }
 
   // Inicia uma sessão única de desenho, com prévia e desfazer de pontos.
@@ -455,25 +361,28 @@
   }
 
   // Expor funções globais para outros módulos
-  function _emitBloqueiosChanged(detalhes = {}) {
+  function _emitBloqueiosChanged() {
     try {
-      _publicarBloqueios();
+      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: _bloqueios };
     } catch (e) { window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: [] }; }
     try {
       console.log('[Mapa] emitindo truckway:bloqueios:changed', (window.TruckwayBloqueiosGeoJSON.features || []).length);
-      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', {
-        detail: { geojson: window.TruckwayBloqueiosGeoJSON, ...detalhes },
-      }));
+      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', { detail: { geojson: window.TruckwayBloqueiosGeoJSON } }));
     } catch (e) { /* ambientes antigos podem não suportar CustomEvent bem */ }
   }
 
   window.TruckwayAdicionarBloqueio = (feature) => _adicionarBloqueio(feature);
 
-  window.TruckwayRemoverBloqueio = (idOuIndice) => _removerBloqueio(idOuIndice);
-  window.TruckwayObterBloqueios = () => [..._bloqueios];
+  window.TruckwayRemoverBloqueio = (idOrIdx) => {
+    let res = Promise.resolve(false);
+    if (typeof idOrIdx === 'number') res = _removerBloqueioByIndex(idOrIdx);
+    else {
+      const idx = _bloqueios.findIndex(b => String(b.id) === String(idOrIdx));
+      if (idx >= 0) res = _removerBloqueioByIndex(idx);
+    }
+    return res;
+  };
   window.TruckwayStartDrawBloqueio = () => _startDrawBloqueio();
-  _publicarBloqueios();
-  window.TruckwayBloqueiosProntos = _carregarBloqueios({ preservarViewport: true });
   _resetMapaProntoPromise();
 
   // ══════════════════════════════════════════
@@ -800,19 +709,18 @@
       const acoes = document.createElement('span'); acoes.className = 'painel-bloqueios__acoes';
       const ver = document.createElement('button');
       ver.type = 'button'; ver.className = 'painel-bloqueios__ver'; ver.textContent = 'Ver';
-      ver.addEventListener('click', () => _verBloqueioNoMapa(bloqueio.id));
+      ver.addEventListener('click', () => _verBloqueioNoMapa(indice));
       const remover = document.createElement('button');
       remover.type = 'button'; remover.className = 'painel-bloqueios__remover'; remover.textContent = 'Remover';
-      remover.addEventListener('click', () => { void _removerBloqueio(bloqueio.id); });
+      remover.addEventListener('click', () => _removerBloqueioByIndex(indice));
       acoes.append(ver, remover); item.append(texto, acoes); painel.appendChild(item);
     });
   }
 
-  function _verBloqueioNoMapa(id) {
-    const bloqueio = _bloqueios.find((item) => String(item.id) === String(id));
-    if (!_mapa || !bloqueio?.geometry) return;
+  function _verBloqueioNoMapa(indice) {
+    if (!_mapa || !_bloqueios[indice]?.geometry) return;
     try {
-      const limites = L.geoJSON(bloqueio).getBounds();
+      const limites = L.geoJSON(_bloqueios[indice]).getBounds();
       if (limites.isValid()) _mapa.fitBounds(limites, { padding: [65, 65], maxZoom: 16, animate: true });
     } catch (erro) { console.warn('Não foi possível localizar o bloqueio', erro); }
   }
@@ -997,7 +905,6 @@
     try {
       console.log('[Mapa] _desenharRotaExterna chamado', !!evt, evt && evt.detail);
       const estado = (evt && evt.detail && evt.detail.estado) ? evt.detail.estado : window.TruckwayEstado;
-      const preservarViewport = evt?.detail?.preservarViewport === true;
       if (!estado || !estado.rotaGeoJSON) {
         if (_camadaRotaExterna) _camadaRotaExterna.clearLayers();
         return;
@@ -1007,8 +914,15 @@
       _camadaRotaExterna.clearLayers();
 
       try {
-        // A rota descartada pode permanecer no estado para diagnóstico, mas
-        // o motorista vê somente a alternativa final validada.
+        // Referência da rota descartada: aparece somente quando a aba Rota
+        // confirmou que ela cruzava um bloqueio e validou a alternativa azul.
+        let limitesRotaAntiga = null;
+        if (estado.avisoBloqueio && estado.rotaOriginalGeoJSON) {
+          const camadaAntiga = L.geoJSON(estado.rotaOriginalGeoJSON, {
+            style: { color: '#f97316', weight: 4, opacity: 0.78, dashArray: '10 10', lineCap: 'round', lineJoin: 'round', interactive: false },
+          }).addTo(_camadaRotaExterna);
+          limitesRotaAntiga = camadaAntiga.getBounds();
+        }
         const camadaDaRota = L.geoJSON(estado.rotaGeoJSON, {
           style: { color: '#0c61eb', weight: 6, opacity: 0.98, lineCap: 'round', lineJoin: 'round' },
         }).addTo(_camadaRotaExterna);
@@ -1016,8 +930,23 @@
         if (estado.destinoCoords) _criarMarcadorRota('destino', [estado.destinoCoords.lat, estado.destinoCoords.lon]).addTo(_camadaRotaExterna);
 
         const limites = camadaDaRota.getBounds();
-        if (!preservarViewport && limites.isValid()) {
-          _mapa.fitBounds(limites, { padding: [55, 55], animate: true });
+        if (limitesRotaAntiga?.isValid()) limites.extend(limitesRotaAntiga);
+        if (limites.isValid()) _mapa.fitBounds(limites, { padding: [55, 55], animate: true });
+
+        // destacar bloqueios que ainda cruzam a rota (se o servidor/rota informou)
+        const bloqueiosNaRota = estado.bloqueiosNaRota || [];
+        if (bloqueiosNaRota.length) {
+          bloqueiosNaRota.forEach((b) => {
+            try {
+              if (b.geometry?.type === 'LineString') {
+                const coords = b.geometry.coordinates.map(c => [c[1], c[0]]);
+                L.polyline(coords, { color: '#ff6b6b', weight: 8, opacity: 0.9 }).addTo(_camadaRotaExterna);
+              } else if (b.geometry?.type === 'Polygon') {
+                const coords = b.geometry.coordinates[0].map(c => [c[1], c[0]]);
+                L.polygon(coords, { color: '#ff6b6b', fillColor: 'rgba(255,107,107,0.18)', weight: 2 }).addTo(_camadaRotaExterna);
+              }
+            } catch (e) { /* ignore */ }
+          });
         }
       } catch (e) { console.warn('[Mapa] erro desenhando rota externa', e); }
     } catch (e) { console.warn('[Mapa] erro em _desenharRotaExterna', e); }
