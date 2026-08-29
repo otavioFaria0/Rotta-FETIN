@@ -31,6 +31,7 @@
   let _layerTile     = null;          // referência à camada de tiles
   let _desenhoBloqueio = null;
   let _canalBloqueios = null;
+  let _assinaturaBloqueiosDesenhados = null;
   let _versaoBloqueios = 0;
   let _sequenciaSincronizacaoBloqueios = 0;
   let _filaMutacoesBloqueios = Promise.resolve();
@@ -98,6 +99,7 @@
       _mapa          = null;
       _camadaPOI     = null;
       _camadaBloqueios = null;
+      _assinaturaBloqueiosDesenhados = null;
       _camadaRotaExterna = null;
       _markerUsuario = null;
       _layerTile     = null;
@@ -330,6 +332,14 @@
   function _desenharBloqueios() {
     if (!_mapa) return;
     if (!_camadaBloqueios) _camadaBloqueios = L.layerGroup().addTo(_mapa);
+    const assinaturaAtual = JSON.stringify(_bloqueios);
+    // Não recrie camadas idênticas: além do trabalho desnecessário, isso fecha
+    // popups e destrói qualquer texto que a pessoa esteja digitando.
+    if (_assinaturaBloqueiosDesenhados === assinaturaAtual) {
+      _atualizarPainelBloqueios();
+      return;
+    }
+    _assinaturaBloqueiosDesenhados = assinaturaAtual;
     _camadaBloqueios.clearLayers();
 
     // L.geoJSON renderiza todos os tipos suportados (LineString, MultiLineString,
@@ -362,6 +372,12 @@
   function _criarPopupBloqueio(bloqueio, ehArea, opcoes = {}) {
     const popup = document.createElement('div');
     popup.className = 'popup-bloqueio';
+    // Controles dentro do popup não podem disparar o clique do mapa ao trocar
+    // o botão pelo formulário ou ao focar o campo de texto.
+    if (typeof L !== 'undefined' && L.DomEvent) {
+      L.DomEvent.disableClickPropagation(popup);
+      L.DomEvent.disableScrollPropagation(popup);
+    }
     const titulo = document.createElement('strong');
     titulo.textContent = ehArea ? 'Área bloqueada' : 'Via bloqueada';
     const propriedades = bloqueio?.properties || {};
@@ -407,7 +423,8 @@
 
         const solicitar = document.createElement('button'); solicitar.type = 'button'; solicitar.className = 'popup-bloqueio__solicitar';
         solicitar.textContent = 'Solicitar remoção';
-        solicitar.addEventListener('click', () => {
+        solicitar.addEventListener('click', (evento) => {
+          evento.preventDefault(); evento.stopPropagation();
           const formulario = document.createElement('form'); formulario.className = 'popup-bloqueio__form-remocao';
           const label = document.createElement('label'); label.textContent = 'Por que este bloqueio deve ser removido?';
           const motivo = document.createElement('textarea'); motivo.required = true; motivo.minLength = 10; motivo.maxLength = 500; motivo.rows = 3;
@@ -416,10 +433,13 @@
           const botoes = document.createElement('div');
           const enviar = document.createElement('button'); enviar.type = 'submit'; enviar.textContent = 'Enviar pedido';
           const cancelar = document.createElement('button'); cancelar.type = 'button'; cancelar.textContent = 'Cancelar';
-          cancelar.addEventListener('click', () => { acoes.replaceChildren(solicitar); });
+          cancelar.addEventListener('click', (eventoCancelar) => {
+            eventoCancelar.preventDefault(); eventoCancelar.stopPropagation();
+            acoes.replaceChildren(solicitar);
+          });
           botoes.append(enviar, cancelar); formulario.append(label, feedback, botoes); acoes.replaceChildren(formulario); motivo.focus();
           formulario.addEventListener('submit', async (evento) => {
-            evento.preventDefault(); enviar.disabled = true; cancelar.disabled = true; feedback.textContent = 'Enviando…';
+            evento.preventDefault(); evento.stopPropagation(); enviar.disabled = true; cancelar.disabled = true; feedback.textContent = 'Enviando…';
             try {
               await window.SolicitacoesRemocaoDB.solicitar(bloqueio.id, motivo.value);
               const sucesso = document.createElement('span'); sucesso.className = 'popup-bloqueio__sucesso';

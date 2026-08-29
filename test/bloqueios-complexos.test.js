@@ -27,6 +27,10 @@ assert.match(schema, /Autor ou admin exclui bloqueio/);
 assert.match(schema, /admintruckway@gmail\.com/);
 assert.match(schema, /from auth\.users/);
 assert.match(supabase, /rpc\("usuario_eh_admin"/);
+assert.match(mapas, /disableClickPropagation\(popup\)/);
+assert.match(mapas, /_assinaturaBloqueiosDesenhados === assinaturaAtual/);
+assert.match(rota, /_assinaturaBloqueiosRota === assinaturaAtual/);
+assert.doesNotMatch(rota, /setInterval\(\(\) => \{ try \{ _desenharBloqueiosRota/);
 assert.match(schema, /revoke update on public\.perfis from authenticated/);
 assert.match(schema, /grant update \(nome, usuario, telefone, empresa, cnh, caminhao, bio, foto\)/);
 

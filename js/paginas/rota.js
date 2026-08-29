@@ -20,7 +20,7 @@
   let _destinoCoords    = null;
 
   let _camadaBloqueiosRota = null;
-  let _bloqInterval = null;
+  let _assinaturaBloqueiosRota = null;
   let _canalBloqueiosRota = null;
   let _versaoCalculo = 0; // impede que respostas antigas sobrescrevam uma rota mais nova
   let _orsIndisponivel = false; // evita repetir chamadas recusadas pelo provedor
@@ -160,8 +160,16 @@
   function _desenharBloqueiosRota() {
     if (!_mapa) return;
     if (!_camadaBloqueiosRota) _camadaBloqueiosRota = L.layerGroup().addTo(_mapa);
-    _camadaBloqueiosRota.clearLayers();
     const bloqueios = _obterBloqueiosAtuais();
+    const assinaturaAtual = JSON.stringify(bloqueios);
+    // Preserva o popup aberto e o formulário quando os dados não mudaram.
+    // Atualizações reais continuam chegando pelos eventos e pelo realtime.
+    if (_assinaturaBloqueiosRota === assinaturaAtual) {
+      _atualizarPainelBloqueiosRota();
+      return;
+    }
+    _assinaturaBloqueiosRota = assinaturaAtual;
+    _camadaBloqueiosRota.clearLayers();
     bloqueios.forEach((feat) => {
       try {
         const ehArea = /Polygon/.test(feat.geometry?.type || '');
@@ -198,11 +206,10 @@
 
   function _destruirMapa() {
     _desenhoBloqueioRota?.cancelar(false);
-    if (_bloqInterval) {
-      clearInterval(_bloqInterval);
-      _bloqInterval = null;
+    if (_mapa) {
+      _mapa.remove(); _mapa = null; _camadaRota = null; _camadaBloqueiosRota = null; _layerTileRota = null;
+      _assinaturaBloqueiosRota = null;
     }
-    if (_mapa) { _mapa.remove(); _mapa = null; _camadaRota = null; _camadaBloqueiosRota = null; _layerTileRota = null; }
     _pararNavegacao();
   }
 
@@ -1808,9 +1815,9 @@
     _inicializarMapa();
     _adicionarControlesBloqueioRota();
     void _carregarBloqueiosDaNuvem();
-    // desenha bloqueios existentes e atualiza periodicamente
+    // Desenha o estado atual. Mudanças posteriores chegam por realtime/evento;
+    // não recrie as camadas em intervalo, pois isso fecha popups em uso.
     try { _desenharBloqueiosRota(); } catch(e){}
-    _bloqInterval = setInterval(() => { try { _desenharBloqueiosRota(); } catch(e){} }, 2000);
     _inicializarPainelMinimizado();
     _inicializarVeiculos();
     _inicializarTrocar();
