@@ -122,13 +122,23 @@
     const logoutBtn = document.getElementById("logoutBtn");
     if (!avatar || !nome || !status) return;
     if (!usuario) {
-      avatar.textContent = "TW"; nome.textContent = "Visitante"; status.textContent = "Entrar";
+      avatar.replaceChildren(); avatar.textContent = "TW"; nome.textContent = "Visitante"; status.textContent = "Entrar";
       if (linkPerfil) linkPerfil.style.display = "none";
       if (linkLogin) linkLogin.style.display = "";
       if (logoutBtn) logoutBtn.style.display = "none";
       return;
     }
-    avatar.textContent = obterIniciais(usuario.nome); nome.textContent = usuario.nome; status.textContent = usuario.perfil;
+    avatar.replaceChildren();
+    if (usuario.foto) {
+      const imagem = document.createElement("img");
+      imagem.src = usuario.foto;
+      imagem.alt = "";
+      imagem.addEventListener("error", () => { avatar.replaceChildren(); avatar.textContent = obterIniciais(usuario.nome); }, { once: true });
+      avatar.appendChild(imagem);
+    } else {
+      avatar.textContent = obterIniciais(usuario.nome);
+    }
+    nome.textContent = usuario.nome; status.textContent = usuario.perfil;
     if (linkPerfil) linkPerfil.style.display = "";
     if (linkLogin) linkLogin.style.display = "none";
     if (logoutBtn) logoutBtn.style.display = "";

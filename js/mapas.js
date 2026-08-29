@@ -682,6 +682,7 @@
   window.TruckwayCriarPopupBloqueio = (bloqueio, ehArea, opcoes) => _criarPopupBloqueio(bloqueio, ehArea, opcoes);
   window.TruckwayCriarCamposCausa = (prefixo) => _criarCamposCausa(prefixo);
   window.TruckwayRotuloCausa = _rotuloCausa;
+  window.TruckwayMostrarBloqueioNoMapa = _mostrarBloqueioNoMapa;
   window.addEventListener('truckway:veiculo:changed', () => {
     _assinaturaBloqueiosDesenhados = null;
     _desenharBloqueios();
@@ -1041,6 +1042,18 @@
         )).openOn(_mapa);
       }
     } catch (erro) { console.warn('Não foi possível localizar o bloqueio', erro); }
+  }
+
+  async function _mostrarBloqueioNoMapa(id) {
+    if (!id) return false;
+    window.TruckwayBloqueioAlvoPendente = String(id);
+    if (!document.getElementById('mapa-container')) await window.Roteador?.ir('mapa');
+    await Promise.resolve(window.TruckwayMapaPronto);
+    await Promise.resolve(window.TruckwayBloqueiosProntos);
+    if (!_bloqueios.some((bloqueio) => String(bloqueio.id) === String(id))) return false;
+    _verBloqueioNoMapa(id);
+    window.TruckwayBloqueioAlvoPendente = null;
+    return true;
   }
 
   function _adicionarBotaoCentralizar() {

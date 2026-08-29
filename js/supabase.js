@@ -206,10 +206,10 @@
       return true;
     },
 
-    assinarAoVivo(aoMudar) {
+    assinarAoVivo(aoMudar, nomeCanal = "bloqueios-publicos") {
       return window.TruckwaySupabase
-        .channel("bloqueios-publicos")
-        .on("postgres_changes", { event: "*", schema: "public", table: "bloqueios" }, aoMudar)
+        .channel(nomeCanal)
+        .on("postgres_changes", { event: "*", schema: "public", table: "bloqueios" }, (evento) => aoMudar(evento))
         .subscribe();
     },
 

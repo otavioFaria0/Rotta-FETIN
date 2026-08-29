@@ -235,6 +235,13 @@ a {
 
   font-size: 0.85rem;
   font-weight: bold;
+  overflow: hidden;
+}
+
+.botao-perfil__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .botao-perfil__texto {
@@ -639,6 +646,7 @@ body.dark-mode { background: var(--cor-fundo); color: var(--cor-texto-claro); }
 .notificacao-item__acoes button { flex:1; border:0; border-radius:7px; padding:.48rem .38rem; color:#fff; font-size:.66rem; font-weight:800; cursor:pointer; }
 .notificacao-item__aprovar { background:#15803d; }
 .notificacao-item__recusar { background:#64748b; }
+.notificacao-item__ver { background:#0c61eb; }
 .notificacao-item__feedback { display:block; margin-top:.35rem; color:#b91c1c; font-size:.68rem; }
 .botao-icone--tem-alerta::after { content:''; position:absolute; top:7px; right:7px; width:8px; height:8px; border:2px solid #fff; border-radius:50%; background:#ef4444; }
 .menu-notificacoes__rodape { margin:.7rem .1rem .05rem; color:#64748b; font-size:.7rem; line-height:1.35; }

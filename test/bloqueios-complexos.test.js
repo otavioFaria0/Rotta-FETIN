@@ -54,6 +54,10 @@ assert.match(mapas, /Solicitar remoção/);
 assert.match(mapas, /TruckwayCriarPopupBloqueio/);
 assert.match(rota, /TruckwayCriarPopupBloqueio/);
 assert.match(notificacoes, /Aprovar remoção/);
+assert.match(notificacoes, /RAIO_BLOQUEIO_PROXIMO_METROS = 50000/);
+assert.match(notificacoes, /Ver no mapa/);
+assert.match(notificacoes, /notificacoes-bloqueios-proximos/);
+assert.match(mapas, /TruckwayMostrarBloqueioNoMapa/);
 assert.match(index, /js\/notificacoes\.js/);
 assert.doesNotMatch(index, /Exemplo: um bloqueio/);
 
