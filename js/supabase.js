@@ -37,6 +37,17 @@
     return ["admin", "administrador"].includes(String(perfil || "").trim().toLowerCase());
   }
 
+  async function verificarAdminNoBanco(usuario) {
+    const adminPeloPerfil = normalizarPerfilAdmin(usuario?.perfil);
+    if (!usuario?.id) return adminPeloPerfil;
+
+    const { data, error } = await window.TruckwaySupabase
+      .rpc("usuario_eh_admin", { usuario_id: usuario.id });
+    // Mantém compatibilidade enquanto a nova versão do schema ainda não foi
+    // executada, sem retirar o acesso de perfis que já eram administradores.
+    return error ? adminPeloPerfil : data === true;
+  }
+
   function mensagemErroBanco(error, padrao) {
     if (error?.code === "23505") return "Você já possui um pedido pendente para este bloqueio.";
     if (/solicitacoes_remocao|column .*(causa|autor_|observacao)|schema cache/i.test(error?.message || "")) {
@@ -66,14 +77,18 @@
 
   async function obterContextoUsuario() {
     const usuario = await window.TruckwayAuth?.carregarUsuarioAtual?.();
-    if (usuario) return { usuario, autenticado: true, admin: normalizarPerfilAdmin(usuario.perfil) };
+    if (usuario) {
+      const admin = await verificarAdminNoBanco(usuario);
+      return { usuario, autenticado: true, admin };
+    }
 
     const { data, error } = await window.TruckwaySupabase.auth.getUser();
     if (error || !data.user) return { usuario: null, autenticado: false, admin: false };
     const { data: perfil } = await window.TruckwaySupabase
       .from("perfis").select("id, nome, usuario, perfil").eq("id", data.user.id).maybeSingle();
     const usuarioBasico = perfil || { id: data.user.id, nome: "Usuário", usuario: data.user.email?.split("@")[0] || "" };
-    return { usuario: usuarioBasico, autenticado: true, admin: normalizarPerfilAdmin(usuarioBasico.perfil) };
+    const admin = await verificarAdminNoBanco(usuarioBasico);
+    return { usuario: usuarioBasico, autenticado: true, admin };
   }
 
   window.BloqueiosDB = {

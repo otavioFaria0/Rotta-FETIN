@@ -24,6 +24,9 @@ assert.match(schema, /criado_em timestamptz not null default now\(\)/);
 assert.match(schema, /create table if not exists public\.solicitacoes_remocao/);
 assert.match(schema, /create or replace function public\.decidir_solicitacao_remocao/);
 assert.match(schema, /Autor ou admin exclui bloqueio/);
+assert.match(schema, /admintruckway@gmail\.com/);
+assert.match(schema, /from auth\.users/);
+assert.match(supabase, /rpc\("usuario_eh_admin"/);
 assert.match(schema, /revoke update on public\.perfis from authenticated/);
 assert.match(schema, /grant update \(nome, usuario, telefone, empresa, cnh, caminhao, bio, foto\)/);
 

@@ -97,12 +97,28 @@ stable
 security definer
 set search_path = public
 as $$
-  select exists (
-    select 1 from public.perfis
-    where id = usuario_id
-      and lower(trim(perfil)) in ('admin', 'administrador')
-  );
+  select
+    exists (
+      select 1 from public.perfis
+      where id = usuario_id
+        and lower(trim(perfil)) in ('admin', 'administrador')
+    )
+    or exists (
+      select 1 from auth.users
+      where id = usuario_id
+        and lower(trim(email)) = 'admintruckway@gmail.com'
+    );
 $$;
+
+-- Promove a conta administrativa já existente. A senha nunca deve ser
+-- armazenada no schema nem no front-end; a identidade é validada pelo Supabase Auth.
+update public.perfis as p
+set perfil = 'Admin',
+    atualizado_em = now()
+from auth.users as u
+where p.id = u.id
+  and lower(trim(u.email)) = 'admintruckway@gmail.com'
+  and lower(trim(p.perfil)) not in ('admin', 'administrador');
 
 create or replace function public.preencher_autoria_bloqueio()
 returns trigger
@@ -230,11 +246,15 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.perfis (id, nome, usuario)
+  insert into public.perfis (id, nome, usuario, perfil)
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'nome', ''),
-    coalesce(new.raw_user_meta_data ->> 'usuario', split_part(new.email, '@', 1))
+    coalesce(new.raw_user_meta_data ->> 'usuario', split_part(new.email, '@', 1)),
+    case
+      when lower(trim(new.email)) = 'admintruckway@gmail.com' then 'Admin'
+      else 'Motorista'
+    end
   );
   return new;
 end;
