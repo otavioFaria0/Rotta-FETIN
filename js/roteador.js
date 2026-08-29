@@ -70,6 +70,10 @@ async function carregarPagina(nomePagina, opcoes = {}) {
       hookPagina();
     }
 
+    // Cada aba representa uma nova tela do aplicativo; evita que ela abra no
+    // meio da rolagem deixada pela tela anterior.
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+
     // Fallback: carrega a lógica do mapa se o hook ainda não foi registrado.
     if (pagina === "mapa" && typeof hookPagina !== "function") {
       if (!document.querySelector('script[src="js/mapas.js"]')) {

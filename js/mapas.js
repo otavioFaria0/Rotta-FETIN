@@ -15,6 +15,8 @@
   // ─────────────────────────────────────────
   let _mapa          = null;
   let _camadaPOI     = null;
+  let _camadaPOIDetalhes = null;
+  let _pontoMapaPendente = null;
   let _camadaBloqueios = null; // camada para vias bloqueadas
   let _camadaRotaExterna = null; // camada para desenhar rota vinda da aba Rota
   let _bloqueios = [];        // array de features GeoJSON (LineString/Polygon)
@@ -48,6 +50,8 @@
   const TILES_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
   const TILES_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   const ZOOM_MIN_BLOQUEIOS = 12;
+  const ZOOM_MIN_POSTOS_BALANCAS = 10;
+  const ZOOM_MIN_RESTAURANTES_HOSPEDAGENS = 13;
   const PANE_ROTA = 'truckway-rota';
   const PANE_BLOQUEIOS = 'truckway-bloqueios';
   const CAUSAS_BLOQUEIO = window.TruckwayCausasBloqueio || Object.freeze({
@@ -132,6 +136,7 @@
       _mapa.remove();
       _mapa          = null;
       _camadaPOI     = null;
+      _camadaPOIDetalhes = null;
       _camadaBloqueios = null;
       _assinaturaBloqueiosDesenhados = null;
       _camadaRotaExterna = null;
@@ -196,9 +201,10 @@
     setTimeout(() => { if (_mapa) _mapa.invalidateSize(); }, 200);
 
     _adicionarPOIs();
-    _mapa.on('zoomend', _atualizarEscalaPOIs);
+    _mapa.on('zoomend', _atualizarVisibilidadePOIs);
     _mapa.on('zoomend', _atualizarVisibilidadeBloqueios);
-    _atualizarEscalaPOIs();
+    _atualizarVisibilidadePOIs();
+    _consumirPontoMapaPendente();
     // A carga central começa quando o módulo é aberto. Ao recriar o mapa,
     // apenas desenhe o estado já sincronizado, sem duplicar a consulta/realtime.
     void Promise.resolve(window.TruckwayBloqueiosProntos).then(() => {
@@ -1207,6 +1213,10 @@
     const botao = document.getElementById('busca-mapa-botao');
     if (!input || !botao) return;
 
+    // Pode ser chamado antes de a geolocalização terminar de criar o mapa.
+    // Nesse caso o destino fica pendente e é consumido por _criarMapa().
+    _consumirPontoMapaPendente();
+
     // Retoma busca vinda da aba Apoio (via sessionStorage)
     try {
       const busca = sessionStorage.getItem('truckway_busca');
@@ -1217,6 +1227,37 @@
 
     botao.addEventListener('click', executarBusca);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') executarBusca(); });
+  }
+
+  function _consumirPontoMapaPendente() {
+    try {
+      if (!_pontoMapaPendente) {
+        const pontoSalvo = sessionStorage.getItem('truckway_mapa_ponto');
+        if (pontoSalvo) _pontoMapaPendente = JSON.parse(pontoSalvo);
+      }
+
+      const ponto = _pontoMapaPendente;
+      if (!ponto || !_mapa) return;
+
+      if (!Array.isArray(ponto.coords) || ponto.coords.length !== 2) {
+        sessionStorage.removeItem('truckway_mapa_ponto');
+        _pontoMapaPendente = null;
+        return;
+      }
+
+      const input = document.getElementById('busca-mapa-input');
+      if (input) input.value = ponto.nome || '';
+      _mapa.flyTo(ponto.coords, 17, { animate: true, duration: 0.8 });
+      L.popup()
+        .setLatLng(ponto.coords)
+        .setContent(`<div class="popup-poi"><strong>${ponto.nome || 'Ponto de apoio'}</strong><span class="popup-poi__rodovia">${ponto.rodovia || ''}</span><p>${ponto.descricao || ''}</p></div>`)
+        .openOn(_mapa);
+      sessionStorage.removeItem('truckway_mapa_ponto');
+      _pontoMapaPendente = null;
+    } catch (e) {
+      try { sessionStorage.removeItem('truckway_mapa_ponto'); } catch (_) { /* ignore */ }
+      _pontoMapaPendente = null;
+    }
   }
 
   async function _executarBusca(termo) {
@@ -1248,52 +1289,66 @@
     if (_camadaPOI) {
       _camadaPOI.clearLayers();
     } else {
-      _camadaPOI = L.layerGroup().addTo(_mapa);
+      _camadaPOI = L.layerGroup();
+    }
+    if (_camadaPOIDetalhes) {
+      _camadaPOIDetalhes.clearLayers();
+    } else {
+      _camadaPOIDetalhes = L.layerGroup();
     }
 
     Dados.pontosDeApoio.forEach((ponto) => {
+      const tipo = ponto.tipo === 'restaurante' ? 'restaurante' : ponto.tipo === 'pousada' ? 'pousada' : 'posto';
+      const icones = { posto: '⛽', restaurante: '🍽', pousada: '🛏' };
+      const rotulos = { posto: 'Posto de combustível', restaurante: 'Restaurante', pousada: 'Pousada ou hotel' };
       const icone = L.divIcon({
         className: '',
-        html: `<div class="pin-poi pin-poi--posto" title="${ponto.nome}" aria-label="Posto de apoio"><span aria-hidden="true">⛽</span></div>`,
-        iconSize: [42, 42], iconAnchor: [21, 21],
+        html: `<div class="pin-poi pin-poi--${tipo}" title="${ponto.nome}" aria-label="${rotulos[tipo]}"><span aria-hidden="true">${icones[tipo]}</span></div>`,
+        iconSize: [26, 26], iconAnchor: [13, 13],
       });
       const estrelas = '★'.repeat(Math.round(ponto.avaliacao)) + '☆'.repeat(5 - Math.round(ponto.avaliacao));
-      L.marker(ponto.coords, { icon: icone }).addTo(_camadaPOI).bindPopup(`
+      const camadaDestino = tipo === 'posto' ? _camadaPOI : _camadaPOIDetalhes;
+      L.marker(ponto.coords, { icon: icone }).addTo(camadaDestino).bindPopup(`
         <div class="popup-poi">
           <strong>${ponto.nome}</strong>
-          <span class="popup-poi__rodovia">${ponto.rodovia}</span>
+          <span class="popup-poi__rodovia">${rotulos[tipo]} · ${ponto.rodovia}</span>
           <p>${ponto.descricao}</p>
-          <span class="popup-poi__estrelas">${estrelas} (${ponto.avaliacao})</span>
+          <span class="popup-poi__estrelas">${estrelas} (${ponto.avaliacao})${ponto.totalAvaliacoes ? ` · ${ponto.totalAvaliacoes} avaliações` : ''}</span>
         </div>`);
     });
 
     Dados.balancas.forEach((balanca) => {
       const icone = L.divIcon({
         className: '',
-        html: `<div class="pin-poi pin-poi--balanca ${balanca.operando ? '' : 'pin-poi--inativo'}" title="${balanca.nome}" aria-label="Balança rodoviária"><span aria-hidden="true">⚖</span></div>`,
-        iconSize: [42, 42], iconAnchor: [21, 21],
+        html: `<div class="pin-poi pin-poi--balanca ${balanca.operando === false ? 'pin-poi--inativo' : ''}" title="${balanca.nome}" aria-label="Balança rodoviária"><span aria-hidden="true">⚖</span></div>`,
+        iconSize: [26, 26], iconAnchor: [13, 13],
       });
       L.marker(balanca.coords, { icon: icone }).addTo(_camadaPOI).bindPopup(`
         <div class="popup-poi">
           <strong>${balanca.nome}</strong>
           <span class="popup-poi__rodovia">${balanca.rodovia}</span>
           <p>${balanca.descricao}</p>
-          <span class="popup-poi__status ${balanca.operando ? 'popup-poi__status--ok' : 'popup-poi__status--off'}">
-            ${balanca.operando ? '● Em operação' : '○ Inativo / variável'}
+          <span class="popup-poi__status ${balanca.operando === true ? 'popup-poi__status--ok' : 'popup-poi__status--off'}">
+            ${balanca.operando === true ? '● Em operação' : balanca.operando === false ? '○ Inativa' : '◌ Operação não confirmada'}
           </span>
         </div>`);
     });
   }
 
-  // Impede que os POIs cubram bairros inteiros quando o usuário afasta o mapa.
-  // O CSS mantém a redução suave e preserva o ponto central do marcador.
-  function _atualizarEscalaPOIs() {
+  // Postos e balanças são referências de viagem e aparecem já na visão
+  // regional. Alimentação e hospedagem entram quando o motorista se aproxima.
+  function _atualizarVisibilidadePOIs() {
     if (!_mapa) return;
-    const container = document.getElementById('mapa-container');
-    if (!container) return;
     const zoom = _mapa.getZoom();
-    container.classList.toggle('mapa-pois--compactos', zoom <= 11 && zoom > 8);
-    container.classList.toggle('mapa-pois--minimos', zoom <= 8);
+    const alternarCamada = (camada, zoomMinimo) => {
+      if (!camada) return;
+      const deveExibir = zoom >= zoomMinimo;
+      const estaExibindo = _mapa.hasLayer(camada);
+      if (deveExibir && !estaExibindo) camada.addTo(_mapa);
+      if (!deveExibir && estaExibindo) _mapa.removeLayer(camada);
+    };
+    alternarCamada(_camadaPOI, ZOOM_MIN_POSTOS_BALANCAS);
+    alternarCamada(_camadaPOIDetalhes, ZOOM_MIN_RESTAURANTES_HOSPEDAGENS);
   }
 
   function _criarMarcadorRota(tipo, coords) {

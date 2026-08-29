@@ -539,6 +539,137 @@ begin
 end;
 $$;
 
+-- Avaliações públicas de pontos cadastrados no aplicativo. Os exemplos de
+-- demonstração continuam no front-end e nunca são gravados nesta tabela.
+create table if not exists public.avaliacoes (
+  id uuid primary key default gen_random_uuid(),
+  ponto_id text not null,
+  local_nome text not null,
+  tipo text not null,
+  rodovia text not null default '',
+  nota smallint not null,
+  comentario text not null,
+  criado_por uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  autor_nome text not null default 'Motorista Truckway',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  constraint avaliacoes_ponto_usuario_unico unique (ponto_id, criado_por),
+  constraint avaliacoes_tipo_valido check (tipo in ('posto', 'restaurante', 'pousada', 'balanca')),
+  constraint avaliacoes_nota_valida check (nota between 1 and 5),
+  constraint avaliacoes_comentario_tamanho check (char_length(trim(comentario)) between 10 and 400)
+);
+
+create index if not exists avaliacoes_ponto_criado_idx on public.avaliacoes (ponto_id, criado_em desc);
+
+create or replace function public.preencher_autoria_avaliacao()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  perfil_autor public.perfis%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'É necessário estar autenticado para avaliar.';
+  end if;
+  new.criado_por := auth.uid();
+  new.comentario := trim(new.comentario);
+  new.atualizado_em := now();
+  select * into perfil_autor from public.perfis where id = auth.uid();
+  new.autor_nome := coalesce(nullif(perfil_autor.nome, ''), 'Motorista Truckway');
+  return new;
+end;
+$$;
+
+drop trigger if exists ao_salvar_avaliacao_preencher_autoria on public.avaliacoes;
+create trigger ao_salvar_avaliacao_preencher_autoria
+before insert or update on public.avaliacoes
+for each row execute procedure public.preencher_autoria_avaliacao();
+
+alter table public.avaliacoes enable row level security;
+grant select on public.avaliacoes to anon, authenticated;
+grant insert, update, delete on public.avaliacoes to authenticated;
+
+drop policy if exists "Todos leem avaliações" on public.avaliacoes;
+create policy "Todos leem avaliações" on public.avaliacoes for select using (true);
+
+drop policy if exists "Motorista cria avaliação" on public.avaliacoes;
+create policy "Motorista cria avaliação" on public.avaliacoes for insert to authenticated
+with check ((select auth.uid()) = criado_por);
+
+drop policy if exists "Motorista atualiza a própria avaliação" on public.avaliacoes;
+create policy "Motorista atualiza a própria avaliação" on public.avaliacoes for update to authenticated
+using ((select auth.uid()) = criado_por) with check ((select auth.uid()) = criado_por);
+
+drop policy if exists "Motorista exclui a própria avaliação" on public.avaliacoes;
+create policy "Motorista exclui a própria avaliação" on public.avaliacoes for delete to authenticated
+using ((select auth.uid()) = criado_por);
+
+-- Confirmações recentes de operação das balanças. Cada motorista mantém uma
+-- confirmação por balança e pode atualizá-la quando passar novamente no local.
+create table if not exists public.confirmacoes_balanca (
+  balanca_id text not null,
+  confirmado_por uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  operando boolean not null,
+  confirmado_em timestamptz not null default now(),
+  primary key (balanca_id, confirmado_por),
+  constraint confirmacoes_balanca_id_tamanho check (char_length(trim(balanca_id)) between 1 and 80)
+);
+
+create index if not exists confirmacoes_balanca_data_idx
+on public.confirmacoes_balanca (balanca_id, confirmado_em desc);
+
+alter table public.confirmacoes_balanca enable row level security;
+grant select on public.confirmacoes_balanca to anon, authenticated;
+grant insert, update on public.confirmacoes_balanca to authenticated;
+
+drop policy if exists "Todos leem confirmações de balança" on public.confirmacoes_balanca;
+create policy "Todos leem confirmações de balança"
+on public.confirmacoes_balanca for select using (true);
+
+drop policy if exists "Motorista confirma balança" on public.confirmacoes_balanca;
+create policy "Motorista confirma balança"
+on public.confirmacoes_balanca for insert to authenticated
+with check ((select auth.uid()) = confirmado_por);
+
+drop policy if exists "Motorista atualiza confirmação de balança" on public.confirmacoes_balanca;
+create policy "Motorista atualiza confirmação de balança"
+on public.confirmacoes_balanca for update to authenticated
+using ((select auth.uid()) = confirmado_por)
+with check ((select auth.uid()) = confirmado_por);
+
+-- Ocorrências enviadas pela aba Pontos de apoio. O motorista só vê os seus
+-- relatos; a equipe pode acompanhar a tabela pelo painel do Supabase.
+create table if not exists public.ocorrencias_apoio (
+  id uuid primary key default gen_random_uuid(),
+  criado_por uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  tipo text not null,
+  local_referencia text not null default '',
+  mensagem text not null,
+  status text not null default 'recebida',
+  criado_em timestamptz not null default now(),
+  constraint ocorrencias_apoio_tipo_valido check (tipo in (
+    'informacao_incorreta', 'novo_ponto', 'estrutura', 'problema_app'
+  )),
+  constraint ocorrencias_apoio_local_tamanho check (char_length(local_referencia) <= 120),
+  constraint ocorrencias_apoio_mensagem_tamanho check (char_length(trim(mensagem)) between 10 and 600),
+  constraint ocorrencias_apoio_status_valido check (status in ('recebida', 'em_analise', 'resolvida'))
+);
+
+alter table public.ocorrencias_apoio enable row level security;
+grant select, insert on public.ocorrencias_apoio to authenticated;
+
+drop policy if exists "Motorista cria ocorrência de apoio" on public.ocorrencias_apoio;
+create policy "Motorista cria ocorrência de apoio"
+on public.ocorrencias_apoio for insert to authenticated
+with check ((select auth.uid()) = criado_por);
+
+drop policy if exists "Motorista lê as próprias ocorrências" on public.ocorrencias_apoio;
+create policy "Motorista lê as próprias ocorrências"
+on public.ocorrencias_apoio for select to authenticated
+using ((select auth.uid()) = criado_por);
+
 do $$
 begin
   if not exists (

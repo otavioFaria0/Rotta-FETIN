@@ -1,110 +1,64 @@
-<!--
-    apoio.html — Fragmento de página de Suporte (injetado em #conteudo)
-    Mantém apenas o HTML necessário para o Roteador.
--->
-
-<section class="apoio">
-
-    <div class="apoio__hero">
-        <div class="apoio__hero-conteudo">
-            <h1>Central de Ajuda Truckway</h1>
-            <p>Como podemos facilitar a sua viagem hoje?</p>
-
-            <div class="apoio__search">
-                <input id="busca-apoio-input" type="search" placeholder="Ex: Problema com GPS, bloqueio na BR-381..." aria-label="Buscar ajuda">
-                <button id="busca-apoio-botao" type="button">Buscar</button>
-            </div>
-        </div>
-        <div class="apoio__hero-icone" aria-hidden="true">🛠️</div>
+<!-- Fragmento injetado em #conteudo pelo roteador. -->
+<section class="apoio" aria-labelledby="apoio-titulo">
+  <header class="apoio__hero">
+    <div>
+      <p class="apoio__sobretitulo">Planejamento de parada</p>
+      <h1 id="apoio-titulo">Pontos de apoio</h1>
+      <p class="apoio__intro">Encontre estrutura para abastecer, descansar e seguir viagem com mais tranquilidade.</p>
     </div>
+    <button class="apoio__mapa-hero" type="button" data-acao="abrir-mapa">Abrir mapa</button>
+  </header>
 
-    <main class="apoio__container">
+  <section class="apoio__resumo" aria-label="Resumo dos pontos cadastrados">
+    <article class="apoio__resumo-item"><strong id="apoio-total-pontos">0</strong><span>pontos cadastrados</span></article>
+    <article class="apoio__resumo-item"><strong id="apoio-total-rodovias">0</strong><span>rodovias atendidas</span></article>
+    <article class="apoio__resumo-item"><strong id="apoio-media-avaliacao">—</strong><span>média de avaliação</span></article>
+  </section>
 
-        <section class="apoio__categorias">
-            <h2>Categorias Rápidas</h2>
-            <div class="apoio__cards">
-                <button class="categoria-card" type="button" onclick="Roteador.ir('mapa')">
-                    <span class="cat-icone">📍</span>
-                    <strong>Mapas e Rotas</strong>
-                    <small>GPS, perfil HGV e rotas alternativas</small>
-                </button>
+  <section class="apoio__explorador" aria-labelledby="explorador-titulo">
+    <div class="apoio__secao-cabecalho">
+      <div><p class="apoio__sobretitulo">Locais para a sua parada</p><h2 id="explorador-titulo">Encontre um ponto de apoio</h2></div>
+      <p id="apoio-contagem" class="apoio__contagem" aria-live="polite"></p>
+    </div>
+    <div class="apoio__filtros" role="search">
+      <label class="apoio__campo-busca" for="busca-apoio-input"><span class="visually-hidden">Buscar ponto de apoio</span><input id="busca-apoio-input" type="search" placeholder="Busque por cidade, rodovia ou serviço" autocomplete="off"></label>
+      <label class="visually-hidden" for="apoio-tipo-filtro">Filtrar por tipo</label>
+      <select id="apoio-tipo-filtro" class="apoio__select"><option value="">Todos os tipos</option><option value="posto">Postos</option><option value="restaurante">Restaurantes</option><option value="pousada">Pousadas e hotéis</option></select>
+      <label class="visually-hidden" for="apoio-rodovia">Filtrar por rodovia</label>
+      <select id="apoio-rodovia" class="apoio__select"><option value="">Todas as rodovias</option></select>
+      <label class="visually-hidden" for="apoio-ordenacao">Ordenar resultados</label>
+      <select id="apoio-ordenacao" class="apoio__select"><option value="relevancia">Mais relevantes</option><option value="avaliacao">Melhor avaliação</option><option value="nome">Nome (A–Z)</option></select>
+    </div>
+    <div id="apoio-resultados" class="apoio__lista" aria-live="polite"></div>
+    <p id="apoio-vazio" class="apoio__vazio" hidden>Nenhum ponto encontrado com esses filtros. Tente buscar pela rodovia ou por outra cidade.</p>
+  </section>
 
-                <button class="categoria-card" type="button" onclick="Roteador.ir('mapa')">
-                    <span class="cat-icone">⛽</span>
-                    <strong>Postos e Apoio</strong>
-                    <small>Postos, lavagem e serviços</small>
-                </button>
+  <section class="apoio__atalhos" aria-label="Ferramentas rápidas">
+    <article class="apoio__atalho">
+      <div><h2>Condições da via</h2><p>Informe um bloqueio ou confira os trechos já reportados pela comunidade.</p></div>
+      <div class="apoio__atalho-acoes"><button class="btn btn--secundario" type="button" data-acao="consultar-bloqueios">Consultar bloqueios</button><button class="btn btn--primario" type="button" data-acao="marcar-bloqueio">Reportar bloqueio</button></div>
+    </article>
+  </section>
 
-                <button class="categoria-card" type="button">
-                    <span class="cat-icone">⚠️</span>
-                    <strong>Alertas na Via</strong>
-                    <small>Bloqueios, acidentes e obras</small>
-                </button>
+  <div class="apoio__colunas">
+    <section class="apoio__faq" aria-labelledby="faq-titulo">
+      <p class="apoio__sobretitulo">Dúvidas rápidas</p><h2 id="faq-titulo">Antes de sair</h2>
+      <div class="faq-list">
+        <article class="faq-item"><button class="faq-question" type="button" aria-expanded="false">Os pontos mostram disponibilidade em tempo real?</button><div class="faq-answer" hidden><p>Não. As informações servem para planejamento e podem mudar ao longo do dia. Confirme no local itens importantes, como vagas no pátio, serviços e horário de funcionamento.</p></div></article>
+        <article class="faq-item"><button class="faq-question" type="button" aria-expanded="false">Como vejo um ponto no mapa?</button><div class="faq-answer" hidden><p>Use o botão “Ver no mapa” em qualquer resultado. O mapa abre já centralizado no ponto escolhido.</p></div></article>
+        <article class="faq-item"><button class="faq-question" type="button" aria-expanded="false">Encontrei uma informação desatualizada. O que faço?</button><div class="faq-answer" hidden><p>Envie uma ocorrência abaixo. Ela fica registrada para acompanhamento e ajuda a manter a base de pontos mais confiável.</p></div></article>
+      </div>
+    </section>
 
-                <button class="categoria-card" type="button">
-                    <span class="cat-icone">🐛</span>
-                    <strong>Erros no App</strong>
-                    <small>Relatar falhas e sugestões</small>
-                </button>
-            </div>
-        </section>
-
-        <section class="apoio__faq">
-            <h2>Perguntas Frequentes</h2>
-
-            <div class="faq-list">
-                <div class="faq-item">
-                    <button class="faq-question" aria-expanded="false">O Truckway funciona sem internet?</button>
-                    <div class="faq-answer" hidden>
-                        <p>O aplicativo oferece cache de mapas para situações limitadas. Para rotas completas, é recomendada conexão.</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="apoio__contato">
-            <div class="contato-info">
-                <h2>Não encontrou a solução?</h2>
-                <p>Envie um chamado à nossa equipe de suporte. Respondemos rapidamente.</p>
-                <p><strong>E-mail:</strong> suporte@truckway.com.br</p>
-            </div>
-
-            <form id="apoio-form" class="contato-form" action="#" method="post">
-                <label>
-                    <span>Nome</span>
-                    <input id="apoio-nome" name="nome" required>
-                </label>
-
-                <label>
-                    <span>E-mail</span>
-                    <input id="apoio-email" name="email" type="email" required>
-                </label>
-
-                <label>
-                    <span>Tipo de problema</span>
-                    <select id="apoio-tipo" name="tipo">
-                        <option>Selecione...</option>
-                        <option>Mapa / Rotas</option>
-                        <option>Postos / Apoio</option>
-                        <option>Alertas na via</option>
-                        <option>Erro no app</option>
-                    </select>
-                </label>
-
-                <label>
-                    <span>Mensagem</span>
-                    <textarea id="apoio-mensagem" name="mensagem" rows="4" required></textarea>
-                </label>
-
-                <div class="contato-form__acoes">
-                    <button type="submit" class="btn btn--primario">Enviar chamado</button>
-                    <button type="reset" class="btn">Limpar</button>
-                </div>
-
-                <div id="apoio-feedback" class="contato-feedback" aria-live="polite"></div>
-            </form>
-        </section>
-
-    </main>
-
+    <section class="apoio__ocorrencia" aria-labelledby="ocorrencia-titulo">
+      <p class="apoio__sobretitulo">Manutenção da base</p><h2 id="ocorrencia-titulo">Informar uma ocorrência</h2><p class="apoio__descricao-form">Relate informação incorreta, falta de estrutura ou uma sugestão de novo ponto.</p>
+      <form id="apoio-form" class="contato-form">
+        <label><span>Assunto</span><select id="apoio-tipo" name="tipo" required><option value="">Selecione o assunto</option><option value="informacao_incorreta">Informação incorreta</option><option value="novo_ponto">Sugerir novo ponto</option><option value="estrutura">Estrutura ou segurança</option><option value="problema_app">Problema no aplicativo</option></select></label>
+        <label><span>Local ou rodovia <small>(opcional)</small></span><input id="apoio-local" name="local" maxlength="120" placeholder="Ex.: BR-381, km 231 — Extrema/MG"></label>
+        <label><span>Descreva o que encontrou</span><textarea id="apoio-mensagem" name="mensagem" rows="4" minlength="10" maxlength="600" required placeholder="Inclua detalhes que ajudem outro motorista a reconhecer o local."></textarea></label>
+        <div class="contato-form__acoes"><button type="submit" class="btn btn--primario">Enviar ocorrência</button></div>
+        <p id="apoio-feedback" class="contato-feedback" aria-live="polite"></p>
+      </form>
+    </section>
+  </div>
 </section>

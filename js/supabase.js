@@ -54,6 +54,9 @@
 
   function mensagemErroBanco(error, padrao) {
     if (error?.code === "23505") return "Você já possui um pedido pendente para este bloqueio.";
+    if (/avaliacoes|confirmacoes_balanca|ocorrencias_apoio|relation .* does not exist/i.test(error?.message || "")) {
+      return "O banco ainda não recebeu as tabelas de avaliações, balanças e apoio. Execute supabase/schema.sql no SQL Editor.";
+    }
     if (/solicitacoes_remocao|bloqueios_ignorados|bloqueios_ativados|definir_preferencia_bloqueio|column .*(causa|autor_|observacao|veiculo_categoria)|veiculo_categoria_valida|schema cache/i.test(error?.message || "")) {
       return "O banco ainda não recebeu a atualização de bloqueios. Execute supabase/schema.sql no SQL Editor.";
     }
@@ -287,6 +290,106 @@
         .channel("solicitacoes-remocao-admin")
         .on("postgres_changes", { event: "*", schema: "public", table: "solicitacoes_remocao" }, aoMudar)
         .subscribe();
+    },
+  };
+
+  window.ConfirmacoesBalancaDB = {
+    async listarRecentes() {
+      const limite = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { data, error } = await window.TruckwaySupabase
+        .from("confirmacoes_balanca")
+        .select("balanca_id, operando, confirmado_em")
+        .gte("confirmado_em", limite)
+        .order("confirmado_em", { ascending: false });
+      if (error) throw new Error(mensagemErroBanco(error, "Não foi possível carregar as confirmações das balanças."));
+      return (data || []).map((item) => ({
+        balancaId: item.balanca_id,
+        operando: item.operando === true,
+        confirmadoEm: item.confirmado_em,
+      }));
+    },
+
+    async salvar(balancaId, operando) {
+      const { data: sessao, error: erroSessao } = await window.TruckwaySupabase.auth.getUser();
+      if (erroSessao) throw erroSessao;
+      if (!sessao?.user) {
+        const erro = new Error("Entre na sua conta para confirmar o status da balança.");
+        erro.code = "AUTH_REQUIRED";
+        throw erro;
+      }
+      const { data, error } = await window.TruckwaySupabase
+        .from("confirmacoes_balanca")
+        .upsert({
+          balanca_id: String(balancaId),
+          operando: Boolean(operando),
+          confirmado_por: sessao.user.id,
+          confirmado_em: new Date().toISOString(),
+        }, { onConflict: "balanca_id,confirmado_por" })
+        .select("balanca_id, operando, confirmado_em")
+        .single();
+      if (error) throw new Error(mensagemErroBanco(error, "Não foi possível confirmar o status da balança."));
+      return { balancaId: data.balanca_id, operando: data.operando === true, confirmadoEm: data.confirmado_em };
+    },
+  };
+
+  window.AvaliacoesDB = {
+    async listar() {
+      const { data: sessao } = await window.TruckwaySupabase.auth.getUser();
+      const { data, error } = await window.TruckwaySupabase
+        .from("avaliacoes")
+        .select("id, ponto_id, local_nome, tipo, rodovia, nota, comentario, criado_por, autor_nome, criado_em, atualizado_em")
+        .order("atualizado_em", { ascending: false });
+      if (error) throw new Error(mensagemErroBanco(error, "Não foi possível carregar as avaliações."));
+      return (data || []).map((item) => ({
+        id: item.id,
+        pontoId: item.ponto_id,
+        local: item.local_nome,
+        tipo: item.tipo,
+        rodovia: item.rodovia,
+        nota: Number(item.nota),
+        comentario: item.comentario,
+        motorista: item.autor_nome,
+        criadoEm: item.atualizado_em || item.criado_em,
+        proprio: sessao?.user?.id === item.criado_por,
+        origem: "comunidade",
+      }));
+    },
+
+    async salvar(avaliacao) {
+      const { data: sessao, error: erroSessao } = await window.TruckwaySupabase.auth.getUser();
+      if (erroSessao) throw erroSessao;
+      if (!sessao?.user) {
+        const erro = new Error("Entre na sua conta para publicar uma avaliação.");
+        erro.code = "AUTH_REQUIRED";
+        throw erro;
+      }
+      const { data, error } = await window.TruckwaySupabase
+        .from("avaliacoes")
+        .upsert({
+          ponto_id: avaliacao.pontoId,
+          local_nome: avaliacao.local,
+          tipo: avaliacao.tipo,
+          rodovia: avaliacao.rodovia || "",
+          nota: Number(avaliacao.nota),
+          comentario: String(avaliacao.comentario || "").trim(),
+          criado_por: sessao.user.id,
+        }, { onConflict: "ponto_id,criado_por" })
+        .select("id, ponto_id, local_nome, tipo, rodovia, nota, comentario, criado_por, autor_nome, criado_em, atualizado_em")
+        .single();
+      if (error) throw new Error(mensagemErroBanco(error, "Não foi possível publicar a avaliação."));
+      return {
+        id: data.id, pontoId: data.ponto_id, local: data.local_nome, tipo: data.tipo,
+        rodovia: data.rodovia, nota: Number(data.nota), comentario: data.comentario,
+        motorista: data.autor_nome, criadoEm: data.atualizado_em || data.criado_em,
+        proprio: true, origem: "comunidade",
+      };
+    },
+
+    async remover(id) {
+      const { data, error } = await window.TruckwaySupabase.from("avaliacoes").delete().eq("id", id).select("id");
+      if (error) throw new Error(mensagemErroBanco(error, "Não foi possível excluir a avaliação."));
+      if (!data?.length) throw new Error("A avaliação não foi excluída. Verifique sua conta.");
+      return true;
     },
   };
 })();
