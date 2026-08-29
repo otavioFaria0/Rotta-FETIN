@@ -39,10 +39,12 @@
 
   const CHAVE_TEMA_MAPA = 'truckway_tema_mapa';
 
-  const TILES = {
-    dia:   'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    noite: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-  };
+  // O mesmo basemap é usado nos dois temas. No modo noturno, apenas o painel
+  // de tiles recebe um filtro CSS; marcadores, rotas e controles preservam as
+  // cores originais. Isso evita depender dos tiles raster antigos da CARTO,
+  // que passaram a exigir uma chave de API.
+  const TILES_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const TILES_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
   // ══════════════════════════════════════════
   //  CICLO DE VIDA DO MAPA
@@ -76,13 +78,13 @@
     _destruirMapaPreview();
 
     _mapaPreview = L.map('inicio-mapa-preview', {
-      zoomControl: false, attributionControl: false,
+      zoomControl: false, attributionControl: true,
       dragging: false, scrollWheelZoom: false,
       doubleClickZoom: false, boxZoom: false,
       touchZoom: false, keyboard: false, tap: false,
     }).setView(coords, 12);
 
-    L.tileLayer(_modoNoturno ? TILES.noite : TILES.dia, { maxZoom: 19, opacity: _modoNoturno ? 0.92 : 1 }).addTo(_mapaPreview);
+    L.tileLayer(TILES_URL, { attribution: TILES_ATTRIBUTION, maxZoom: 19 }).addTo(_mapaPreview);
     L.circle(coords, { radius: 300, color: '#0c61eb', fillColor: 'rgba(12,97,235,0.18)', weight: 2 }).addTo(_mapaPreview);
     setTimeout(() => { if (_mapaPreview) _mapaPreview.invalidateSize(); }, 200);
   }
@@ -101,10 +103,9 @@
 
     L.control.zoom({ position: 'bottomright' }).addTo(_mapa);
 
-    _layerTile = L.tileLayer(_modoNoturno ? TILES.noite : TILES.dia, {
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    _layerTile = L.tileLayer(TILES_URL, {
+      attribution: TILES_ATTRIBUTION,
       maxZoom: 19,
-      opacity: _modoNoturno ? 0.92 : 1,
     }).addTo(_mapa);
 
     document.querySelector('.mapa-wrapper')?.classList.toggle('mapa-wrapper--noite', _modoNoturno);
@@ -720,10 +721,9 @@
 
     if (_mapa && _layerTile) {
       _mapa.removeLayer(_layerTile);
-      _layerTile = L.tileLayer(_modoNoturno ? TILES.noite : TILES.dia, {
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      _layerTile = L.tileLayer(TILES_URL, {
+        attribution: TILES_ATTRIBUTION,
         maxZoom: 19,
-        opacity: _modoNoturno ? 0.92 : 1,
       }).addTo(_mapa);
       // Garante que o tile fique abaixo dos marcadores
       _layerTile.setZIndex(0);

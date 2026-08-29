@@ -58,6 +58,9 @@
   };
   window.Config = window.Config || Config;
 
+  const TILES_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const TILES_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
   function _debounce(fn, wait = 300) {
     let t = null;
     return function (...args) { clearTimeout(t); t = setTimeout(() => fn.apply(this, args), wait); };
@@ -137,10 +140,9 @@
       attributionControl: true,
     }).setView([-15.78, -47.93], 5);
 
-    _layerTileRota = L.tileLayer(_temaNoturnoRota() ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    _layerTileRota = L.tileLayer(TILES_URL, {
+      attribution: TILES_ATTRIBUTION,
       maxZoom: 19,
-      opacity: _temaNoturnoRota() ? 0.92 : 1,
     }).addTo(_mapa);
     _aplicarTemaRota();
 
@@ -711,8 +713,8 @@
     }
     if (!_mapa || !_layerTileRota) return;
     _mapa.removeLayer(_layerTileRota);
-    _layerTileRota = L.tileLayer(noturno ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19, opacity: noturno ? 0.92 : 1,
+    _layerTileRota = L.tileLayer(TILES_URL, {
+      attribution: TILES_ATTRIBUTION, maxZoom: 19,
     }).addTo(_mapa);
     _layerTileRota.setZIndex(0);
   }

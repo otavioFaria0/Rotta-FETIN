@@ -318,7 +318,12 @@
 
 .mapa-wrapper--noite #mapa-container {
   background: #2f343d;
-  filter: brightness(1.2) contrast(0.88) saturate(1.08);
+}
+
+/* Converte somente o basemap claro em uma paleta noturna. Elementos sobre o
+   mapa permanecem nítidos e com suas cores sem depender do basemap da CARTO. */
+.mapa-wrapper--noite #mapa-container .leaflet-tile-pane {
+  filter: brightness(.6) invert(1) contrast(3) hue-rotate(200deg) saturate(.3) brightness(.7);
 }
 
 .mapa-wrapper--noite .busca-mapa {

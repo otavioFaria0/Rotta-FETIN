@@ -449,6 +449,9 @@
 
 /* Superfícies da tela inicial e a placa do minimapa no modo escuro. */
 .dark-mode .inicio__mapa-card { background: #172033; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28); }
+.dark-mode .inicio__mapa-preview .leaflet-tile-pane {
+  filter: brightness(.6) invert(1) contrast(3) hue-rotate(200deg) saturate(.3) brightness(.7);
+}
 .dark-mode .inicio__mapa-placa {
   background: rgba(15, 23, 42, 0.94);
   color: #f8fafc;

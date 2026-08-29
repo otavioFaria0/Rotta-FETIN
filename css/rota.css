@@ -575,6 +575,9 @@
 .rota-resultado__hgv--combustivel { background: #fff7ed; color: #92400e; }
 
 .rota-wrapper--noite #rota-mapa-container { background: #1e293b; }
+.rota-wrapper--noite #rota-mapa-container .leaflet-tile-pane {
+  filter: brightness(.6) invert(1) contrast(3) hue-rotate(200deg) saturate(.3) brightness(.7);
+}
 .rota-wrapper--noite .rota-desenho-bloqueio { background: rgba(23, 32, 51, .97); color: #f1f5f9; }
 .rota-wrapper--noite .rota-desenho-bloqueio span { color: #aab8cc; }
 .rota-wrapper--noite .rota-painel-bloqueios { background: rgba(23, 32, 51, .97); color: #f1f5f9; }
