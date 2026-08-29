@@ -9,6 +9,7 @@ create table if not exists public.perfis (
   empresa text not null default '',
   cnh text not null default '',
   caminhao text not null default '',
+  veiculo_categoria text not null default 'toco_2e',
   bio text not null default '',
   foto text not null default '',
   perfil text not null default 'Motorista',
@@ -25,10 +26,37 @@ create table if not exists public.bloqueios (
   autor_usuario text not null default 'desconhecido',
   causa text not null default 'outro',
   observacao text not null default '',
+  veiculo_categoria text not null default 'nao_informado',
   ativo boolean not null default true,
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );
+
+alter table public.perfis add column if not exists veiculo_categoria text not null default 'toco_2e';
+alter table public.perfis alter column veiculo_categoria set default 'toco_2e';
+alter table public.perfis drop constraint if exists perfis_veiculo_categoria_valida;
+update public.perfis
+set veiculo_categoria = case veiculo_categoria
+  when 'mini' then 'caminhao_3_4'
+  when 'vuc' then 'caminhao_3_4'
+  when 'toco' then 'toco_2e'
+  when 'truck' then 'trucado_3e'
+  when 'carreta' then 'carreta_5e'
+  when 'bitrem' then 'bitrem_7e'
+  when 'rodotrem' then 'rodotrem_9e'
+  else veiculo_categoria
+end
+where veiculo_categoria in ('mini', 'vuc', 'toco', 'truck', 'carreta', 'bitrem', 'rodotrem');
+update public.perfis
+set veiculo_categoria = 'toco_2e'
+where veiculo_categoria not in (
+  'caminhao_3_4', 'toco_2e', 'trucado_3e',
+  'carreta_4e', 'carreta_5e', 'carreta_6e', 'bitrem_7e', 'rodotrem_9e'
+);
+alter table public.perfis add constraint perfis_veiculo_categoria_valida check (veiculo_categoria in (
+  'caminhao_3_4', 'toco_2e', 'trucado_3e',
+  'carreta_4e', 'carreta_5e', 'carreta_6e', 'bitrem_7e', 'rodotrem_9e'
+));
 
 -- Caso a tabela bloqueios tenha sido criada em uma tentativa anterior, completa
 -- as colunas que o aplicativo precisa sem remover os registros existentes.
@@ -39,6 +67,7 @@ alter table public.bloqueios add column if not exists autor_nome text not null d
 alter table public.bloqueios add column if not exists autor_usuario text not null default 'desconhecido';
 alter table public.bloqueios add column if not exists causa text not null default 'outro';
 alter table public.bloqueios add column if not exists observacao text not null default '';
+alter table public.bloqueios add column if not exists veiculo_categoria text not null default 'nao_informado';
 alter table public.bloqueios add column if not exists ativo boolean not null default true;
 alter table public.bloqueios add column if not exists criado_em timestamptz not null default now();
 alter table public.bloqueios add column if not exists atualizado_em timestamptz not null default now();
@@ -51,6 +80,29 @@ alter table public.bloqueios add constraint bloqueios_causa_valida check (causa 
 ));
 alter table public.bloqueios drop constraint if exists bloqueios_observacao_tamanho;
 alter table public.bloqueios add constraint bloqueios_observacao_tamanho check (char_length(observacao) <= 300);
+alter table public.bloqueios drop constraint if exists bloqueios_veiculo_categoria_valida;
+update public.bloqueios
+set veiculo_categoria = case veiculo_categoria
+  when 'mini' then 'caminhao_3_4'
+  when 'vuc' then 'caminhao_3_4'
+  when 'toco' then 'toco_2e'
+  when 'truck' then 'trucado_3e'
+  when 'carreta' then 'carreta_5e'
+  when 'bitrem' then 'bitrem_7e'
+  when 'rodotrem' then 'rodotrem_9e'
+  else veiculo_categoria
+end
+where veiculo_categoria in ('mini', 'vuc', 'toco', 'truck', 'carreta', 'bitrem', 'rodotrem');
+update public.bloqueios
+set veiculo_categoria = 'nao_informado'
+where veiculo_categoria not in (
+  'nao_informado', 'caminhao_3_4', 'toco_2e', 'trucado_3e',
+  'carreta_4e', 'carreta_5e', 'carreta_6e', 'bitrem_7e', 'rodotrem_9e'
+);
+alter table public.bloqueios add constraint bloqueios_veiculo_categoria_valida check (veiculo_categoria in (
+  'nao_informado', 'caminhao_3_4', 'toco_2e', 'trucado_3e',
+  'carreta_4e', 'carreta_5e', 'carreta_6e', 'bitrem_7e', 'rodotrem_9e'
+));
 
 -- Preserva os registros antigos e preenche a autoria visível quando o perfil
 -- correspondente ainda existe.
@@ -80,6 +132,17 @@ create table if not exists public.solicitacoes_remocao (
   constraint solicitacoes_remocao_motivo_tamanho check (char_length(trim(motivo)) between 10 and 500),
   constraint solicitacoes_remocao_status_valido check (status in ('pendente', 'aprovada', 'recusada', 'cancelada'))
 );
+
+-- Preferência individual: o bloqueio continua ativo e visível globalmente,
+-- mas deixa de participar somente das rotas deste usuário.
+create table if not exists public.bloqueios_ignorados (
+  bloqueio_id uuid not null references public.bloqueios(id) on delete cascade,
+  ignorado_por uuid not null references auth.users(id) on delete cascade,
+  ignorado_em timestamptz not null default now(),
+  primary key (bloqueio_id, ignorado_por)
+);
+create index if not exists bloqueios_ignorados_usuario_idx
+on public.bloqueios_ignorados (ignorado_por, ignorado_em desc);
 
 create unique index if not exists solicitacoes_remocao_pendente_unica_idx
 on public.solicitacoes_remocao (bloqueio_id, solicitado_por)
@@ -303,13 +366,15 @@ for each row execute procedure public.cancelar_solicitacoes_de_bloqueio_removido
 alter table public.perfis enable row level security;
 alter table public.bloqueios enable row level security;
 alter table public.solicitacoes_remocao enable row level security;
+alter table public.bloqueios_ignorados enable row level security;
 
 grant select on public.perfis to authenticated;
 revoke update on public.perfis from authenticated;
-grant update (nome, usuario, telefone, empresa, cnh, caminhao, bio, foto) on public.perfis to authenticated;
+grant update (nome, usuario, telefone, empresa, cnh, caminhao, bio, foto, veiculo_categoria) on public.perfis to authenticated;
 grant select on public.bloqueios to anon, authenticated;
 grant insert, delete on public.bloqueios to authenticated;
 grant select, insert on public.solicitacoes_remocao to authenticated;
+grant select, insert, delete on public.bloqueios_ignorados to authenticated;
 revoke all on function public.usuario_eh_admin(uuid) from public;
 grant execute on function public.usuario_eh_admin(uuid) to authenticated;
 revoke all on function public.decidir_solicitacao_remocao(uuid, boolean, text) from public;
@@ -352,6 +417,29 @@ create policy "Usuário cria pedido de remoção"
 on public.solicitacoes_remocao for insert to authenticated
 with check ((select auth.uid()) = solicitado_por);
 
+drop policy if exists "Usuário lê os próprios bloqueios ignorados" on public.bloqueios_ignorados;
+create policy "Usuário lê os próprios bloqueios ignorados"
+on public.bloqueios_ignorados for select to authenticated
+using ((select auth.uid()) = ignorado_por);
+
+drop policy if exists "Usuário ignora bloqueio de outra pessoa" on public.bloqueios_ignorados;
+create policy "Usuário ignora bloqueio de outra pessoa"
+on public.bloqueios_ignorados for insert to authenticated
+with check (
+  (select auth.uid()) = ignorado_por
+  and exists (
+    select 1 from public.bloqueios as b
+    where b.id = bloqueios_ignorados.bloqueio_id
+      and b.ativo = true
+      and b.criado_por <> (select auth.uid())
+  )
+);
+
+drop policy if exists "Usuário reativa bloqueio ignorado" on public.bloqueios_ignorados;
+create policy "Usuário reativa bloqueio ignorado"
+on public.bloqueios_ignorados for delete to authenticated
+using ((select auth.uid()) = ignorado_por);
+
 do $$
 begin
   if not exists (
@@ -362,6 +450,20 @@ begin
       and tablename = 'bloqueios'
   ) then
     alter publication supabase_realtime add table public.bloqueios;
+  end if;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'bloqueios_ignorados'
+  ) then
+    alter publication supabase_realtime add table public.bloqueios_ignorados;
   end if;
 end;
 $$;

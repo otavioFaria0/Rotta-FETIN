@@ -12,6 +12,21 @@
     return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
   }
 
+  const CATEGORIAS_VEICULO = new Set([
+    "caminhao_3_4", "toco_2e", "trucado_3e", "carreta_4e",
+    "carreta_5e", "carreta_6e", "bitrem_7e", "rodotrem_9e",
+  ]);
+  const CATEGORIAS_ANTIGAS = {
+    mini: "caminhao_3_4", vuc: "caminhao_3_4", toco: "toco_2e", truck: "trucado_3e",
+    carreta: "carreta_5e", bitrem: "bitrem_7e", rodotrem: "rodotrem_9e",
+  };
+
+  function normalizarCategoriaVeiculo(categoria) {
+    const valor = String(categoria || "").trim().toLowerCase();
+    const normalizada = CATEGORIAS_ANTIGAS[valor] || valor;
+    return CATEGORIAS_VEICULO.has(normalizada) ? normalizada : "toco_2e";
+  }
+
   function converterPerfil(user, perfil) {
     if (!user) return null;
     return {
@@ -20,6 +35,7 @@
       usuario: perfil?.usuario || user.user_metadata?.usuario || user.email?.split("@")[0] || "",
       email: user.email || "", telefone: perfil?.telefone || "", empresa: perfil?.empresa || "",
       cnh: perfil?.cnh || "", caminhao: perfil?.caminhao || "", bio: perfil?.bio || "", foto: perfil?.foto || "",
+      veiculoCategoria: normalizarCategoriaVeiculo(perfil?.veiculo_categoria),
       perfil: perfil?.perfil || "Motorista", criadoEm: perfil?.criado_em || user.created_at,
       atualizadoEm: perfil?.atualizado_em || user.updated_at,
     };
@@ -60,10 +76,12 @@
     if (!window.TruckwaySupabase) return { ok: false, mensagem: erroConfiguracao() };
     const user = await carregarUsuarioAtual();
     if (!user || user.id !== id) return { ok: false, mensagem: "Sua sessão expirou. Entre novamente." };
+    const veiculoCategoria = normalizarCategoriaVeiculo(dados.veiculoCategoria);
     const camposPerfil = {
       nome: String(dados.nome || "").trim(), usuario: String(dados.usuario || "").trim(),
       telefone: String(dados.telefone || "").trim(), empresa: String(dados.empresa || "").trim(),
       cnh: String(dados.cnh || "").trim(), caminhao: String(dados.caminhao || "").trim(),
+      veiculo_categoria: veiculoCategoria,
       bio: String(dados.bio || "").trim(), foto: String(dados.foto || ""),
     };
     if (!camposPerfil.nome || !camposPerfil.usuario) return { ok: false, mensagem: "Nome e usuário são obrigatórios." };

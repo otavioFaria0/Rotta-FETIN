@@ -374,6 +374,7 @@
 .veiculo-seletor__cabecalho:hover { border-color: var(--cor-primaria); background: #eff6ff; }
 .veiculo-opcoes { padding-top: .45rem; }
 .veiculo-opcoes[hidden] { display: none; }
+.veiculo-opcoes__ajuda { margin: 0 0 .45rem; color: var(--cor-texto-secundario); font-size: .68rem; line-height: 1.35; }
 
 .veiculo-chip {
   display: flex;

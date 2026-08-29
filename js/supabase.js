@@ -32,6 +32,10 @@
     outro: "Outro impedimento",
   });
   window.TruckwayCausasBloqueio = CAUSAS_BLOQUEIO;
+  const CATEGORIAS_VEICULO = new Set([
+    "caminhao_3_4", "toco_2e", "trucado_3e", "carreta_4e",
+    "carreta_5e", "carreta_6e", "bitrem_7e", "rodotrem_9e",
+  ]);
 
   function normalizarPerfilAdmin(perfil) {
     return ["admin", "administrador"].includes(String(perfil || "").trim().toLowerCase());
@@ -50,7 +54,7 @@
 
   function mensagemErroBanco(error, padrao) {
     if (error?.code === "23505") return "Você já possui um pedido pendente para este bloqueio.";
-    if (/solicitacoes_remocao|column .*(causa|autor_|observacao)|schema cache/i.test(error?.message || "")) {
+    if (/solicitacoes_remocao|bloqueios_ignorados|column .*(causa|autor_|observacao|veiculo_categoria)|veiculo_categoria_valida|schema cache/i.test(error?.message || "")) {
       return "O banco ainda não recebeu a atualização de bloqueios. Execute supabase/schema.sql no SQL Editor.";
     }
     return error?.message || padrao;
@@ -69,6 +73,8 @@
         criado_por: registro.criado_por || null,
         autor_nome: registro.autor_nome || "Usuário",
         autor_usuario: registro.autor_usuario || "desconhecido",
+        veiculo_categoria: registro.veiculo_categoria || "nao_informado",
+        ignorado_pelo_usuario: Boolean(registro.ignorado_pelo_usuario),
         criado_em: registro.criado_em || null,
         atualizado_em: registro.atualizado_em || null,
       },
@@ -95,9 +101,19 @@
     async listar() {
       let { data, error } = await window.TruckwaySupabase
         .from("bloqueios")
-        .select("id, geometry, properties, criado_por, autor_nome, autor_usuario, causa, observacao, criado_em, atualizado_em")
+        .select("id, geometry, properties, criado_por, autor_nome, autor_usuario, causa, observacao, veiculo_categoria, criado_em, atualizado_em")
         .eq("ativo", true)
         .order("criado_em", { ascending: true });
+      // Compatibilidade com a versão que já possuía autoria e causa, mas ainda
+      // não registrava a categoria do veículo.
+      if (error && /veiculo_categoria/i.test(error.message || "")) {
+        const anterior = await window.TruckwaySupabase
+          .from("bloqueios")
+          .select("id, geometry, properties, criado_por, autor_nome, autor_usuario, causa, observacao, criado_em, atualizado_em")
+          .eq("ativo", true)
+          .order("criado_em", { ascending: true });
+        data = anterior.data; error = anterior.error;
+      }
       // Mantém os bloqueios antigos visíveis entre a publicação do front-end e
       // a execução da migração. Escritas novas não usam fallback: exigem o
       // schema completo para nunca perder causa ou autoria.
@@ -110,7 +126,21 @@
         data = legado.data; error = legado.error;
       }
       if (error) throw error;
-      return (data || []).map(transformarEmFeature);
+      let ignorados = new Set();
+      const { data: sessao } = await window.TruckwaySupabase.auth.getUser();
+      if (sessao.user) {
+        const respostaIgnorados = await window.TruckwaySupabase
+          .from("bloqueios_ignorados")
+          .select("bloqueio_id")
+          .eq("ignorado_por", sessao.user.id);
+        if (!respostaIgnorados.error) {
+          ignorados = new Set((respostaIgnorados.data || []).map((item) => String(item.bloqueio_id)));
+        }
+      }
+      return (data || []).map((registro) => transformarEmFeature({
+        ...registro,
+        ignorado_pelo_usuario: ignorados.has(String(registro.id)),
+      }));
     },
 
     async adicionar(feature) {
@@ -120,7 +150,9 @@
 
       const causa = String(feature?.properties?.causa || "").trim();
       const observacao = String(feature?.properties?.observacao || "").trim();
+      const veiculoCategoria = String(feature?.properties?.veiculo_categoria || "").trim().toLowerCase();
       if (!CAUSAS_BLOQUEIO[causa]) throw new Error("Selecione uma causa válida para o bloqueio.");
+      if (!CATEGORIAS_VEICULO.has(veiculoCategoria)) throw new Error("Selecione a categoria do veículo que encontrou o bloqueio.");
       if (observacao.length > 300) throw new Error("A observação pode ter no máximo 300 caracteres.");
 
       const { data, error } = await window.TruckwaySupabase
@@ -131,8 +163,9 @@
           criado_por: sessao.user.id,
           causa,
           observacao,
+          veiculo_categoria: veiculoCategoria,
         })
-        .select("id, geometry, properties, criado_por, autor_nome, autor_usuario, causa, observacao, criado_em, atualizado_em")
+        .select("id, geometry, properties, criado_por, autor_nome, autor_usuario, causa, observacao, veiculo_categoria, criado_em, atualizado_em")
         .single();
       if (error) throw new Error(mensagemErroBanco(error, "Não foi possível cadastrar o bloqueio."));
       return transformarEmFeature(data);
@@ -151,10 +184,39 @@
       return true;
     },
 
+    async definirIgnorado(id, ignorado) {
+      const { data: sessao, error: erroSessao } = await window.TruckwaySupabase.auth.getUser();
+      if (erroSessao) throw erroSessao;
+      if (!sessao.user) throw new Error("Faça login para ignorar um bloqueio.");
+      if (ignorado) {
+        const { error } = await window.TruckwaySupabase
+          .from("bloqueios_ignorados")
+          .insert({ bloqueio_id: id, ignorado_por: sessao.user.id });
+        if (error && error.code !== "23505") {
+          throw new Error(mensagemErroBanco(error, "Não foi possível ignorar o bloqueio."));
+        }
+      } else {
+        const { error } = await window.TruckwaySupabase
+          .from("bloqueios_ignorados")
+          .delete()
+          .eq("bloqueio_id", id)
+          .eq("ignorado_por", sessao.user.id);
+        if (error) throw new Error(mensagemErroBanco(error, "Não foi possível reativar o bloqueio."));
+      }
+      return true;
+    },
+
     assinarAoVivo(aoMudar) {
       return window.TruckwaySupabase
         .channel("bloqueios-publicos")
         .on("postgres_changes", { event: "*", schema: "public", table: "bloqueios" }, aoMudar)
+        .subscribe();
+    },
+
+    assinarIgnorados(aoMudar) {
+      return window.TruckwaySupabase
+        .channel("bloqueios-ignorados-usuario")
+        .on("postgres_changes", { event: "*", schema: "public", table: "bloqueios_ignorados" }, aoMudar)
         .subscribe();
     },
   };
@@ -165,9 +227,12 @@
     async podeRemover(bloqueio) {
       const contexto = await obterContextoUsuario();
       const autorId = bloqueio?.properties?.criado_por;
+      const ehAutor = Boolean(contexto.autenticado && autorId && contexto.usuario?.id === autorId);
       return {
         ...contexto,
-        podeRemover: Boolean(contexto.autenticado && (contexto.admin || (autorId && contexto.usuario?.id === autorId))),
+        ehAutor,
+        ignorado: Boolean(bloqueio?.properties?.ignorado_pelo_usuario),
+        podeRemover: Boolean(contexto.autenticado && (contexto.admin || ehAutor)),
       };
     },
 

@@ -6,7 +6,10 @@ const supabase = fs.readFileSync('js/supabase.js', 'utf8');
 const mapas = fs.readFileSync('js/mapas.js', 'utf8');
 const rota = fs.readFileSync('js/paginas/rota.js', 'utf8');
 const notificacoes = fs.readFileSync('js/notificacoes.js', 'utf8');
+const veiculos = fs.readFileSync('js/veiculos.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
+const perfil = fs.readFileSync('paginas/perfil.html', 'utf8');
+const perfilJs = fs.readFileSync('js/perfil.js', 'utf8');
 
 const causas = [
   'rua_estreita', 'fiacao_baixa', 'curva_fechada', 'ponte_baixa', 'limite_peso',
@@ -32,7 +35,20 @@ assert.match(mapas, /_assinaturaBloqueiosDesenhados === assinaturaAtual/);
 assert.match(rota, /_assinaturaBloqueiosRota === assinaturaAtual/);
 assert.doesNotMatch(rota, /setInterval\(\(\) => \{ try \{ _desenharBloqueiosRota/);
 assert.match(schema, /revoke update on public\.perfis from authenticated/);
-assert.match(schema, /grant update \(nome, usuario, telefone, empresa, cnh, caminhao, bio, foto\)/);
+assert.match(schema, /grant update \(nome, usuario, telefone, empresa, cnh, caminhao, bio, foto, veiculo_categoria\)/);
+assert.match(schema, /create table if not exists public\.bloqueios_ignorados/);
+assert.match(schema, /Usuário ignora bloqueio de outra pessoa/);
+assert.match(schema, /veiculo_categoria text not null default 'nao_informado'/);
+assert.match(supabase, /definirIgnorado/);
+assert.match(mapas, /Ignorar para minhas rotas/);
+assert.match(rota, /_obterBloqueiosParaRota/);
+assert.match(veiculos, /afetaCategoria/);
+assert.match(veiculos, /carreta_4e/);
+assert.match(veiculos, /bitrem_7e/);
+assert.match(schema, /when 'carreta' then 'carreta_5e'/);
+assert.match(perfil, /id="veiculoCategoria"/);
+assert.match(perfil, /Rodotrem — 9 eixos/);
+assert.match(perfilJs, /veiculoCategoria: campos\.veiculoCategoria\.value/);
 
 assert.match(mapas, /Solicitar remoção/);
 assert.match(mapas, /TruckwayCriarPopupBloqueio/);

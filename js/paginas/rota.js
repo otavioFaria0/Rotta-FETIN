@@ -31,25 +31,26 @@
   let _instrucoes       = [];   // array de steps retornados pelo ORS
   let _instrucaoAtual   = 0;    // índice da instrução sendo exibida
   let _modoNavegando    = false;
-  let _dimAtual         = { peso: 16, altura: 4.4, largura: 2.6, comprimento: 14.0 };
+  let _veiculoAtivo = window.TruckwayVeiculos?.obter?.() || 'toco_2e';
+  let _dimAtual = { ...(window.TruckwayVeiculos?.dados?.(_veiculoAtivo) || { peso: 16, altura: 4.4, largura: 2.6, comprimento: 14.0 }) };
 
   // Consumo médio em litros/100km por tipo de veículo (referência ANTT)
   const CONSUMO_VEICULO = {
-    toco:      28,
-    truck:     35,
-    carreta:   40,
-    bitrem:    46,
-    rodotrem:  52,
-    vuc:       15,
-    mini:      12,
+    caminhao_3_4: 18,
+    toco_2e:      28,
+    trucado_3e:   35,
+    carreta_4e:   37,
+    carreta_5e:   40,
+    carreta_6e:   43,
+    bitrem_7e:    46,
+    rodotrem_9e:  52,
   };
   // Velocidade operacional média (km/h): considera limites típicos, peso,
   // paradas e desempenho de cada composição. É aplicada ao resumo exibido.
   const VELOCIDADE_MEDIA_VEICULO = {
-    mini: 68, vuc: 64, toco: 59, truck: 55, carreta: 51, bitrem: 47, rodotrem: 44,
+    caminhao_3_4: 64, toco_2e: 59, trucado_3e: 55, carreta_4e: 53,
+    carreta_5e: 51, carreta_6e: 49, bitrem_7e: 47, rodotrem_9e: 44,
   };
-  let _veiculoAtivo = 'toco';
-
   const Config = window.Config || {
     NOMINATIM_URL: 'https://nominatim.openstreetmap.org',
     ORS_BASE_URL: 'https://api.openrouteservice.org',
@@ -80,6 +81,12 @@
     return [];
   }
 
+  function _obterBloqueiosParaRota() {
+    return _obterBloqueiosAtuais().filter((bloqueio) =>
+      window.TruckwayVeiculos?.afetaCategoria?.(bloqueio, _veiculoAtivo) !== false
+    );
+  }
+
   async function _carregarBloqueiosDaNuvem() {
     try {
       if (window.TruckwayBloqueiosProntos) {
@@ -106,7 +113,10 @@
       _atualizarPainelBloqueiosRota();
       _versaoCalculo++;
       const estadoAtual = window.TruckwayEstado;
-      const bloqueiosAtuais = e?.detail?.geojson?.features || _obterBloqueiosAtuais();
+      const recebidos = e?.detail?.geojson?.features || _obterBloqueiosAtuais();
+      const bloqueiosAtuais = recebidos.filter((bloqueio) =>
+        window.TruckwayVeiculos?.afetaCategoria?.(bloqueio, _veiculoAtivo) !== false
+      );
       // Nunca mantenha visível uma rota que passou a cruzar um novo bloqueio.
       if (estadoAtual?.rotaGeoJSON && _encontrarBloqueiosNaRota(estadoAtual.rotaGeoJSON, bloqueiosAtuais).length) {
         window.TruckwayEstado = { ...estadoAtual, rotaGeoJSON: null, rotaOriginalGeoJSON: null, bloqueiosNaRota: [] };
@@ -123,6 +133,18 @@
       }
     } catch (err) {
       console.warn('[Rota] erro ao reagir a mudança de bloqueios', err);
+    }
+  });
+
+  window.addEventListener('truckway:veiculo:changed', (evento) => {
+    _aplicarVeiculoAtivo(evento?.detail?.categoria || window.TruckwayVeiculos?.obter?.() || 'toco_2e');
+    _assinaturaBloqueiosRota = null;
+    _desenharBloqueiosRota();
+    _atualizarPainelBloqueiosRota();
+    _versaoCalculo++;
+    if (_origemCoords && _destinoCoords) {
+      _preservarViewportProximoCalculo = true;
+      _debouncedRecalcular();
     }
   });
 
@@ -161,7 +183,7 @@
     if (!_mapa) return;
     if (!_camadaBloqueiosRota) _camadaBloqueiosRota = L.layerGroup().addTo(_mapa);
     const bloqueios = _obterBloqueiosAtuais();
-    const assinaturaAtual = JSON.stringify(bloqueios);
+    const assinaturaAtual = `${_veiculoAtivo}:${JSON.stringify(bloqueios)}`;
     // Preserva o popup aberto e o formulário quando os dados não mudaram.
     // Atualizações reais continuam chegando pelos eventos e pelo realtime.
     if (_assinaturaBloqueiosRota === assinaturaAtual) {
@@ -173,16 +195,21 @@
     bloqueios.forEach((feat) => {
       try {
         const ehArea = /Polygon/.test(feat.geometry?.type || '');
+        const ignorado = Boolean(feat.properties?.ignorado_pelo_usuario);
+        const afetaVeiculo = window.TruckwayVeiculos?.afetaCategoria?.(feat, _veiculoAtivo) !== false;
+        const cor = ignorado ? '#64748b' : (afetaVeiculo ? '#dc2626' : '#d97706');
         L.geoJSON(feat, {
           style: {
-            color: '#dc2626', weight: ehArea ? 3 : 7, opacity: 0.95,
-            fillColor: '#ef4444', fillOpacity: ehArea ? 0.24 : 0,
+            color: cor, weight: ehArea ? 3 : 7, opacity: ignorado || !afetaVeiculo ? 0.68 : 0.95,
+            fillColor: cor, fillOpacity: ehArea ? (ignorado || !afetaVeiculo ? 0.12 : 0.24) : 0,
+            dashArray: ignorado || !afetaVeiculo ? '8 7' : null,
             lineCap: 'round', lineJoin: 'round',
           },
           onEachFeature: (_, layer) => {
             if (typeof window.TruckwayCriarPopupBloqueio !== 'function') return;
             layer.bindPopup(() => window.TruckwayCriarPopupBloqueio(feat, ehArea, {
               onRemover: (id) => _removerBloqueioDaRota(id),
+              onIgnorar: (id, valor) => _definirBloqueioIgnoradoNaRota(id, valor),
               onFechar: () => _mapa?.closePopup(),
             }), { closeButton: true, maxWidth: 310 });
             layer.on('click', () => layer.openPopup());
@@ -577,7 +604,12 @@
     if (!Array.isArray(coordenadas) || coordenadas.length < 2) return false;
     const feature = {
       type: 'Feature', geometry: { type: 'LineString', coordinates: coordenadas },
-      properties: { via_bloqueada: true, causa: detalhes.causa, observacao: detalhes.observacao || '' },
+      properties: {
+        via_bloqueada: true,
+        causa: detalhes.causa,
+        veiculo_categoria: detalhes.veiculo_categoria || _veiculoAtivo,
+        observacao: detalhes.observacao || '',
+      },
     };
     if (typeof window.TruckwayAdicionarBloqueio === 'function') return await window.TruckwayAdicionarBloqueio(feature);
     try {
@@ -638,7 +670,11 @@
       const item = document.createElement('div');
       const nome = document.createElement('span');
       const causa = window.TruckwayRotuloCausa?.(bloqueio.properties?.causa) || 'Bloqueio';
-      nome.textContent = `${causa} · @${bloqueio.properties?.autor_usuario || 'desconhecido'}`;
+      const categoria = window.TruckwayVeiculos?.rotulo?.(bloqueio.properties?.veiculo_categoria) || 'Não informado';
+      const estado = bloqueio.properties?.ignorado_pelo_usuario
+        ? ' · ignorado por você'
+        : (window.TruckwayVeiculos?.afetaCategoria?.(bloqueio, _veiculoAtivo) === false ? ' · não afeta seu veículo' : '');
+      nome.textContent = `${causa} · ${categoria} · @${bloqueio.properties?.autor_usuario || 'desconhecido'}${estado}`;
       const acoes = document.createElement('span'); acoes.className = 'rota-painel-bloqueios__acoes';
       const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'rota-painel-bloqueios__ver'; ver.textContent = 'Detalhes';
       ver.addEventListener('click', () => _verBloqueioRota(bloqueio.id));
@@ -657,7 +693,11 @@
         if (typeof window.TruckwayCriarPopupBloqueio === 'function') {
           L.popup({ maxWidth: 310 }).setLatLng(limites.getCenter()).setContent(window.TruckwayCriarPopupBloqueio(
             bloqueio, /Polygon/.test(bloqueio.geometry?.type || ''),
-            { onRemover: (bloqueioId) => _removerBloqueioDaRota(bloqueioId), onFechar: () => _mapa?.closePopup() },
+            {
+              onRemover: (bloqueioId) => _removerBloqueioDaRota(bloqueioId),
+              onIgnorar: (bloqueioId, valor) => _definirBloqueioIgnoradoNaRota(bloqueioId, valor),
+              onFechar: () => _mapa?.closePopup(),
+            },
           )).openOn(_mapa);
         }
       }
@@ -685,6 +725,26 @@
     }
   }
 
+  async function _definirBloqueioIgnoradoNaRota(id, ignorado) {
+    if (typeof window.TruckwayDefinirBloqueioIgnorado === 'function') {
+      return window.TruckwayDefinirBloqueioIgnorado(id, ignorado);
+    }
+    try {
+      await window.BloqueiosDB.definirIgnorado(id, ignorado);
+      const atualizados = _obterBloqueiosAtuais().map((item) => String(item.id) === String(id)
+        ? { ...item, properties: { ...item.properties, ignorado_pelo_usuario: Boolean(ignorado) } }
+        : item);
+      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: atualizados };
+      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', {
+        detail: { geojson: window.TruckwayBloqueiosGeoJSON, acao: ignorado ? 'ignorar' : 'reativar', bloqueioId: id },
+      }));
+      return true;
+    } catch (erro) {
+      window.TruckwayShowToast?.(erro.message || 'Não foi possível atualizar o bloqueio.');
+      return false;
+    }
+  }
+
   function _iniciarDesenhoBloqueioRota() {
     if (!_mapa) return;
     _desenhoBloqueioRota?.cancelar(false);
@@ -708,16 +768,17 @@
       if (pontos.length > 1) L.polyline(pontos, { color: '#dc2626', weight: 4, dashArray: '7 7' }).addTo(previa);
       texto.textContent = pontos.length ? `${pontos.length} ponto${pontos.length > 1 ? 's' : ''} marcado${pontos.length > 1 ? 's' : ''}.` : 'Toque na via para marcar o trecho.';
       desfazer.disabled = !pontos.length;
-      salvar.disabled = pontos.length < 2 || !camposCausa?.select.value;
+      salvar.disabled = pontos.length < 2 || !camposCausa?.select.value || !camposCausa?.veiculo.value;
     }
     function aoClicarMapa(e) { pontos.push([e.latlng.lat, e.latlng.lng]); atualizar(); }
     function encerrar() { _mapa?.off('click', aoClicarMapa); previa.remove(); painel.remove(); _desenhoBloqueioRota = null; }
     function cancelar(mostrar = true) { encerrar(); if (mostrar) window.TruckwayShowToast?.('Marcação de bloqueio cancelada.'); }
     async function concluir() {
-      if (pontos.length < 2 || !camposCausa?.select.value) return;
+      if (pontos.length < 2 || !camposCausa?.select.value || !camposCausa?.veiculo.value) return;
       salvar.disabled = true;
       const salvo = await _adicionarBloqueioDaRota(pontos.map(([lat, lon]) => [lon, lat]), {
         causa: camposCausa.select.value,
+        veiculo_categoria: camposCausa.veiculo.value,
         observacao: camposCausa.observacao.value.trim(),
       });
       if (salvo) {
@@ -728,6 +789,7 @@
     _desenhoBloqueioRota = { cancelar };
     desfazer.addEventListener('click', () => { pontos.pop(); atualizar(); });
     camposCausa?.select.addEventListener('change', atualizar);
+    camposCausa?.veiculo.addEventListener('change', atualizar);
     salvar.addEventListener('click', concluir);
     painel.querySelector('[data-acao="cancelar"]').addEventListener('click', () => cancelar());
     _mapa.on('click', aoClicarMapa); atualizar();
@@ -1238,7 +1300,7 @@
         await window.TruckwayBloqueiosProntos;
         if (versaoDesteCalculo !== _versaoCalculo) return;
       }
-      const bloqueios = _obterBloqueiosAtuais();
+      const bloqueios = _obterBloqueiosParaRota();
 
       // 1) calcula a rota base normalmente
       const rotaBase = await _chamarORS(pontosValidos, _dimAtual);
@@ -1627,6 +1689,17 @@
   //  SELETOR DE VEÍCULO
   // ══════════════════════════════════════════
 
+  function _aplicarVeiculoAtivo(categoria) {
+    _veiculoAtivo = window.TruckwayVeiculos?.normalizar?.(categoria) || categoria || 'toco_2e';
+    const dadosVeiculo = window.TruckwayVeiculos?.dados?.(_veiculoAtivo);
+    if (dadosVeiculo) _dimAtual = { ...dadosVeiculo };
+    document.querySelectorAll('.veiculo-chip').forEach((chip) => {
+      chip.classList.toggle('veiculo-chip--ativo', chip.dataset.veiculo === _veiculoAtivo);
+      chip.setAttribute('aria-checked', String(chip.dataset.veiculo === _veiculoAtivo));
+    });
+    _atualizarResumoVeiculo();
+  }
+
   function _inicializarVeiculos() {
     const botaoExpandir = document.getElementById('btn-veiculos-expandir');
     const opcoes = document.getElementById('veiculo-opcoes');
@@ -1635,33 +1708,28 @@
       opcoes.hidden = !opcoes.hidden;
       botaoExpandir.setAttribute('aria-expanded', String(!opcoes.hidden));
     });
+    _aplicarVeiculoAtivo(window.TruckwayVeiculos?.obter?.() || _veiculoAtivo);
     document.querySelectorAll('.veiculo-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
-        document.querySelectorAll('.veiculo-chip').forEach((c) => c.classList.remove('veiculo-chip--ativo'));
-        chip.classList.add('veiculo-chip--ativo');
-        _veiculoAtivo = chip.dataset.veiculo || 'toco';
-        _dimAtual = {
-          peso:        chip.dataset.peso,
-          altura:      chip.dataset.altura,
-          largura:     chip.dataset.largura,
-          comprimento: chip.dataset.comprimento,
-        };
-        _atualizarResumoVeiculo();
+        const categoria = chip.dataset.veiculo || 'toco_2e';
+        if (window.TruckwayVeiculos) window.TruckwayVeiculos.definir(categoria);
+        else _aplicarVeiculoAtivo(categoria);
         if (opcoes) opcoes.hidden = true;
         botaoExpandir?.setAttribute('aria-expanded', 'false');
-        if (_origemCoords && _destinoCoords) _debouncedRecalcular();
       });
     });
-    _atualizarResumoVeiculo();
+    void window.TruckwayVeiculos?.carregarDaConta?.().then(_aplicarVeiculoAtivo);
   }
 
   function _atualizarResumoVeiculo() {
     const peso = Number(_dimAtual.peso).toLocaleString('pt-BR');
-    const restricoes = `PBT ${peso} t · ${_dimAtual.altura} m alt. · ${_dimAtual.largura} m larg. · ${_dimAtual.comprimento} m comp.`;
+    const siglaPeso = Number(_dimAtual.eixos) >= 4 ? 'PBTC' : 'PBT';
+    const nome = window.TruckwayVeiculos?.rotulo?.(_veiculoAtivo) || 'Veículo';
+    const restricoes = `${nome} · ${siglaPeso} ${peso} t · ${_dimAtual.altura} m alt. · ${_dimAtual.largura} m larg. · ${_dimAtual.comprimento} m comp.`;
     const resumo = document.getElementById('veiculo-restricoes');
-    if (resumo) resumo.textContent = `${_veiculoAtivo.toUpperCase()} · ${restricoes}`;
+    if (resumo) resumo.textContent = restricoes;
     const resultado = document.getElementById('resultado-restricoes');
-    if (resultado) resultado.textContent = `✓ Perfil HGV configurado para o roteador: ${restricoes}`;
+    if (resultado) resultado.textContent = `✓ Perfil HGV e bloqueios configurados para ${restricoes}`;
   }
 
 
