@@ -632,7 +632,7 @@ body.dark-mode { background: var(--cor-fundo); color: var(--cor-texto-claro); }
 .menu-notificacoes__topo { display:flex; align-items:center; justify-content:space-between; margin-bottom:.65rem; }
 .menu-notificacoes__topo strong { font-size:.95rem; }
 .menu-notificacoes__topo span { padding:.22rem .48rem; border-radius:999px; background:#dbeafe; color:#0754c7; font-size:.68rem; font-weight:800; }
-.notificacao-item { display:flex; gap:.7rem; padding:.75rem; border-radius:12px; background:#f8fafc; }
+.notificacao-item { position:relative; display:flex; gap:.7rem; padding:.75rem; border-radius:12px; background:#f8fafc; }
 .lista-notificacoes { display:grid; gap:.55rem; max-height:min(420px, 65vh); overflow:auto; }
 .notificacoes-vazio { margin:.2rem; color:#64748b; font-size:.76rem; line-height:1.45; }
 .notificacao-item--nova { border-left:3px solid #0c61eb; }
@@ -647,11 +647,15 @@ body.dark-mode { background: var(--cor-fundo); color: var(--cor-texto-claro); }
 .notificacao-item__aprovar { background:#15803d; }
 .notificacao-item__recusar { background:#64748b; }
 .notificacao-item__ver { background:#0c61eb; }
+.notificacao-item__fechar { position:absolute; top:.28rem; right:.3rem; width:20px; height:20px; padding:0; border:0; border-radius:50%; background:transparent; color:#64748b; font-size:1.1rem; line-height:1; cursor:pointer; }
+.notificacao-item__fechar:hover,.notificacao-item__fechar:focus-visible { background:#e2e8f0; color:#172033; }
 .notificacao-item__feedback { display:block; margin-top:.35rem; color:#b91c1c; font-size:.68rem; }
 .botao-icone--tem-alerta::after { content:''; position:absolute; top:7px; right:7px; width:8px; height:8px; border:2px solid #fff; border-radius:50%; background:#ef4444; }
 .menu-notificacoes__rodape { margin:.7rem .1rem .05rem; color:#64748b; font-size:.7rem; line-height:1.35; }
 .dark-mode .menu-notificacoes { background:#172033; border-color:#3a4a63; color:#f1f5f9; box-shadow:0 16px 34px rgba(0,0,0,.46); }
 .dark-mode .notificacao-item { background:#111827; }
+.dark-mode .notificacao-item__fechar { color:#aab8cc; }
+.dark-mode .notificacao-item__fechar:hover,.dark-mode .notificacao-item__fechar:focus-visible { background:#27364d; color:#fff; }
 .dark-mode .notificacao-item p,.dark-mode .menu-notificacoes__rodape { color:#aab8cc; }
 .dark-mode .notificacoes-vazio { color:#aab8cc; }
 .dark-mode .notificacao-item blockquote { background:#172033; border-color:#3b82f6; color:#dbeafe; }
