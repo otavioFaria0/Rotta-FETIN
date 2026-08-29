@@ -201,6 +201,34 @@
 
 .popup-bloqueio { display: grid; gap: 8px; min-width: 205px; }
 .popup-bloqueio span { color: #64748b; font-size: 12px; }
+.popup-bloqueio__detalhes { display: grid; gap: 6px; margin: 0; }
+.popup-bloqueio__detalhes > div { display: grid; grid-template-columns: 88px 1fr; gap: 8px; align-items: baseline; }
+.popup-bloqueio__detalhes dt { color: #64748b; font-size: 11px; font-weight: 700; }
+.popup-bloqueio__detalhes dd { margin: 0; color: #1e293b; font-size: 12px; font-weight: 600; }
+.popup-bloqueio__observacao { margin: 0; padding: 8px; border-radius: 7px; background: #f1f5f9; color: #475569; font-size: 12px; line-height: 1.4; }
+.popup-bloqueio__acoes { display: grid; gap: 7px; }
+.popup-bloqueio__solicitar,
+.popup-bloqueio__form-remocao button {
+  border: 0; border-radius: 7px; padding: 7px 10px; background: #0c61eb; color: #fff;
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.popup-bloqueio__solicitar:hover { background: #0a52c8; }
+.popup-bloqueio__form-remocao { display: grid; gap: 7px; }
+.popup-bloqueio__form-remocao label { display: grid; gap: 5px; color: #334155; font-size: 12px; font-weight: 700; }
+.popup-bloqueio__form-remocao textarea,
+.bloqueio-campos select,
+.bloqueio-campos textarea {
+  width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 7px;
+  padding: 7px 8px; background: #fff; color: #0f172a; font: inherit; resize: vertical;
+}
+.popup-bloqueio__form-remocao > div { display: flex; gap: 6px; }
+.popup-bloqueio__form-remocao button { flex: 1; }
+.popup-bloqueio__form-remocao button[type="button"] { background: #64748b; }
+.popup-bloqueio__feedback { color: #b91c1c !important; }
+.popup-bloqueio__sucesso { color: #15803d !important; font-weight: 700; }
+
+.bloqueio-campos { display: grid; gap: 7px; margin: 3px 0; }
+.bloqueio-campos label { display: grid; gap: 4px; color: #334155; font-size: 11px; font-weight: 700; }
 
 .mapa-desenho {
   position: absolute;
@@ -340,9 +368,15 @@
   color: #fff;
 }
 
-.mapa-wrapper--noite .mapa-carregando {
+.mapa-wrapper--noite .mapa-carregando,
+.dark-mode .mapa-carregando {
   background: rgba(30, 41, 59, 0.88);
   color: #e2e8f0;
+}
+
+.dark-mode .mapa-carregando__spinner {
+  border-color: rgba(96, 165, 250, 0.3);
+  border-top-color: #60a5fa;
 }
 
 .mapa-wrapper--noite .leaflet-control-attribution,
@@ -369,6 +403,16 @@
 .mapa-wrapper--noite .painel-bloqueios__item { border-color: rgba(148, 163, 184, 0.24); }
 .mapa-wrapper--noite .painel-bloqueios__vazio,
 .mapa-wrapper--noite .mapa-desenho span { color: #cbd5e1; }
+.mapa-wrapper--noite .bloqueio-campos label,
+.mapa-wrapper--noite .popup-bloqueio__form-remocao label { color: #e2e8f0; }
+.mapa-wrapper--noite .bloqueio-campos select,
+.mapa-wrapper--noite .bloqueio-campos textarea,
+.mapa-wrapper--noite .popup-bloqueio__form-remocao textarea {
+  background: #111827; border-color: #475569; color: #f8fafc;
+}
+.mapa-wrapper--noite .popup-bloqueio__detalhes dd { color: #f8fafc; }
+.mapa-wrapper--noite .popup-bloqueio__detalhes dt { color: #aab8cc; }
+.mapa-wrapper--noite .popup-bloqueio__observacao { background: #111827; color: #cbd5e1; }
 
 /* ─────────────────────────────────────────
    Pins de POI

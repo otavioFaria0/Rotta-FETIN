@@ -88,6 +88,8 @@
 }
 .rota-desenho-bloqueio span { color: #64748b; }
 .rota-desenho-bloqueio div { display: flex; gap: 4px; }
+.rota-desenho-bloqueio .bloqueio-campos { display: grid; gap: 6px; margin: 2px 0; }
+.rota-desenho-bloqueio .bloqueio-campos label { display: grid; gap: 3px; }
 .rota-desenho-bloqueio button {
   flex: 1; border: 0; border-radius: 6px; padding: 6px 3px;
   background: #0c61eb; color: #fff; font: 700 10px/1 Arial, Helvetica, sans-serif; cursor: pointer;
@@ -578,6 +580,17 @@
 .rota-wrapper--noite #rota-mapa-container .leaflet-tile-pane {
   filter: brightness(.6) invert(1) contrast(3) hue-rotate(200deg) saturate(.3) brightness(.7);
 }
+.rota-wrapper--noite .leaflet-control-attribution,
+.rota-wrapper--noite .leaflet-popup-content-wrapper,
+.rota-wrapper--noite .leaflet-popup-tip { background: rgba(23, 32, 51, .96); color: #e2e8f0; }
+.rota-wrapper--noite .bloqueio-campos label,
+.rota-wrapper--noite .popup-bloqueio__form-remocao label { color: #e2e8f0; }
+.rota-wrapper--noite .bloqueio-campos select,
+.rota-wrapper--noite .bloqueio-campos textarea,
+.rota-wrapper--noite .popup-bloqueio__form-remocao textarea { background:#111827; border-color:#475569; color:#f8fafc; }
+.rota-wrapper--noite .popup-bloqueio__detalhes dd { color:#f8fafc; }
+.rota-wrapper--noite .popup-bloqueio__detalhes dt { color:#aab8cc; }
+.rota-wrapper--noite .popup-bloqueio__observacao { background:#111827; color:#cbd5e1; }
 .rota-wrapper--noite .rota-desenho-bloqueio { background: rgba(23, 32, 51, .97); color: #f1f5f9; }
 .rota-wrapper--noite .rota-desenho-bloqueio span { color: #aab8cc; }
 .rota-wrapper--noite .rota-painel-bloqueios { background: rgba(23, 32, 51, .97); color: #f1f5f9; }

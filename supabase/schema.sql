@@ -21,6 +21,10 @@ create table if not exists public.bloqueios (
   geometry jsonb not null,
   properties jsonb not null default '{}'::jsonb,
   criado_por uuid not null references auth.users(id) on delete cascade,
+  autor_nome text not null default 'Usuário',
+  autor_usuario text not null default 'desconhecido',
+  causa text not null default 'outro',
+  observacao text not null default '',
   ativo boolean not null default true,
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
@@ -31,12 +35,194 @@ create table if not exists public.bloqueios (
 alter table public.bloqueios add column if not exists geometry jsonb;
 alter table public.bloqueios add column if not exists properties jsonb not null default '{}'::jsonb;
 alter table public.bloqueios add column if not exists criado_por uuid references auth.users(id) on delete cascade;
+alter table public.bloqueios add column if not exists autor_nome text not null default 'Usuário';
+alter table public.bloqueios add column if not exists autor_usuario text not null default 'desconhecido';
+alter table public.bloqueios add column if not exists causa text not null default 'outro';
+alter table public.bloqueios add column if not exists observacao text not null default '';
 alter table public.bloqueios add column if not exists ativo boolean not null default true;
 alter table public.bloqueios add column if not exists criado_em timestamptz not null default now();
 alter table public.bloqueios add column if not exists atualizado_em timestamptz not null default now();
 
+alter table public.bloqueios drop constraint if exists bloqueios_causa_valida;
+alter table public.bloqueios add constraint bloqueios_causa_valida check (causa in (
+  'rua_estreita', 'fiacao_baixa', 'curva_fechada', 'ponte_baixa',
+  'limite_peso', 'obra', 'alagamento', 'deslizamento', 'acidente',
+  'arvore_caida', 'pavimento_intransitavel', 'restricao_caminhoes', 'outro'
+));
+alter table public.bloqueios drop constraint if exists bloqueios_observacao_tamanho;
+alter table public.bloqueios add constraint bloqueios_observacao_tamanho check (char_length(observacao) <= 300);
+
+-- Preserva os registros antigos e preenche a autoria visível quando o perfil
+-- correspondente ainda existe.
+update public.bloqueios as b
+set autor_nome = coalesce(nullif(p.nome, ''), 'Usuário'),
+    autor_usuario = coalesce(nullif(p.usuario, ''), 'desconhecido')
+from public.perfis as p
+where b.criado_por = p.id
+  and (b.autor_usuario = 'desconhecido' or b.autor_nome = 'Usuário');
+
+create table if not exists public.solicitacoes_remocao (
+  id uuid primary key default gen_random_uuid(),
+  bloqueio_id uuid,
+  solicitado_por uuid not null references auth.users(id) on delete cascade,
+  solicitante_nome text not null default 'Usuário',
+  solicitante_usuario text not null default 'desconhecido',
+  bloqueio_causa text not null default 'outro',
+  bloqueio_autor_usuario text not null default 'desconhecido',
+  motivo text not null,
+  status text not null default 'pendente',
+  decidido_por uuid references auth.users(id) on delete set null,
+  resposta_admin text not null default '',
+  criado_em timestamptz not null default now(),
+  decidido_em timestamptz,
+  constraint solicitacoes_remocao_bloqueio_fk
+    foreign key (bloqueio_id) references public.bloqueios(id) on delete set null,
+  constraint solicitacoes_remocao_motivo_tamanho check (char_length(trim(motivo)) between 10 and 500),
+  constraint solicitacoes_remocao_status_valido check (status in ('pendente', 'aprovada', 'recusada', 'cancelada'))
+);
+
+create unique index if not exists solicitacoes_remocao_pendente_unica_idx
+on public.solicitacoes_remocao (bloqueio_id, solicitado_por)
+where status = 'pendente';
+create index if not exists solicitacoes_remocao_status_criado_idx
+on public.solicitacoes_remocao (status, criado_em desc);
+
 create unique index if not exists perfis_usuario_unico_idx on public.perfis (usuario);
 create index if not exists bloqueios_ativos_criado_em_idx on public.bloqueios (ativo, criado_em);
+
+create or replace function public.usuario_eh_admin(usuario_id uuid default auth.uid())
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.perfis
+    where id = usuario_id
+      and lower(trim(perfil)) in ('admin', 'administrador')
+  );
+$$;
+
+create or replace function public.preencher_autoria_bloqueio()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  perfil_autor public.perfis%rowtype;
+begin
+  if auth.uid() is not null then
+    new.criado_por := auth.uid();
+  end if;
+  if new.criado_por is null then
+    raise exception 'É necessário estar autenticado para cadastrar um bloqueio.';
+  end if;
+
+  select * into perfil_autor from public.perfis where id = new.criado_por;
+  new.autor_nome := coalesce(nullif(perfil_autor.nome, ''), 'Usuário');
+  new.autor_usuario := coalesce(nullif(perfil_autor.usuario, ''), 'desconhecido');
+  new.observacao := trim(coalesce(new.observacao, ''));
+  new.ativo := true;
+  new.criado_em := now();
+  new.atualizado_em := now();
+  return new;
+end;
+$$;
+
+create or replace function public.preencher_solicitacao_remocao()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  perfil_solicitante public.perfis%rowtype;
+  bloqueio_alvo public.bloqueios%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'É necessário estar autenticado para solicitar uma remoção.';
+  end if;
+  new.solicitado_por := auth.uid();
+  new.motivo := trim(coalesce(new.motivo, ''));
+
+  select * into bloqueio_alvo
+  from public.bloqueios
+  where id = new.bloqueio_id and ativo = true;
+  if not found then
+    raise exception 'Este bloqueio não existe mais.';
+  end if;
+  if bloqueio_alvo.criado_por = auth.uid() or public.usuario_eh_admin(auth.uid()) then
+    raise exception 'O autor ou um administrador pode remover o bloqueio diretamente.';
+  end if;
+
+  select * into perfil_solicitante from public.perfis where id = auth.uid();
+  new.solicitante_nome := coalesce(nullif(perfil_solicitante.nome, ''), 'Usuário');
+  new.solicitante_usuario := coalesce(nullif(perfil_solicitante.usuario, ''), 'desconhecido');
+  new.bloqueio_causa := bloqueio_alvo.causa;
+  new.bloqueio_autor_usuario := bloqueio_alvo.autor_usuario;
+  new.status := 'pendente';
+  new.decidido_por := null;
+  new.resposta_admin := '';
+  new.criado_em := now();
+  new.decidido_em := null;
+  return new;
+end;
+$$;
+
+create or replace function public.cancelar_solicitacoes_de_bloqueio_removido()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.solicitacoes_remocao
+  set status = 'cancelada', decidido_em = now(),
+      resposta_admin = case when resposta_admin = '' then 'O bloqueio já foi removido.' else resposta_admin end
+  where bloqueio_id = old.id and status = 'pendente';
+  return old;
+end;
+$$;
+
+create or replace function public.decidir_solicitacao_remocao(
+  solicitacao_id uuid,
+  aprovar boolean,
+  resposta text default ''
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  pedido public.solicitacoes_remocao%rowtype;
+begin
+  if not public.usuario_eh_admin(auth.uid()) then
+    raise exception 'Somente um administrador pode decidir pedidos de remoção.';
+  end if;
+
+  select * into pedido
+  from public.solicitacoes_remocao
+  where id = solicitacao_id
+  for update;
+  if not found or pedido.status <> 'pendente' then
+    raise exception 'Este pedido já foi analisado ou não existe.';
+  end if;
+
+  update public.solicitacoes_remocao
+  set status = case when aprovar then 'aprovada' else 'recusada' end,
+      decidido_por = auth.uid(), decidido_em = now(),
+      resposta_admin = left(trim(coalesce(resposta, '')), 500)
+  where id = solicitacao_id;
+
+  if aprovar and pedido.bloqueio_id is not null then
+    delete from public.bloqueios where id = pedido.bloqueio_id;
+  end if;
+  return true;
+end;
+$$;
 
 create or replace function public.criar_perfil_de_usuario()
 returns trigger
@@ -79,12 +265,35 @@ create trigger ao_atualizar_bloqueio
 before update on public.bloqueios
 for each row execute procedure public.atualizar_data_de_registro();
 
+drop trigger if exists ao_criar_bloqueio_preencher_autoria on public.bloqueios;
+create trigger ao_criar_bloqueio_preencher_autoria
+before insert on public.bloqueios
+for each row execute procedure public.preencher_autoria_bloqueio();
+
+drop trigger if exists ao_criar_solicitacao_preencher_dados on public.solicitacoes_remocao;
+create trigger ao_criar_solicitacao_preencher_dados
+before insert on public.solicitacoes_remocao
+for each row execute procedure public.preencher_solicitacao_remocao();
+
+drop trigger if exists ao_remover_bloqueio_cancelar_solicitacoes on public.bloqueios;
+create trigger ao_remover_bloqueio_cancelar_solicitacoes
+before delete on public.bloqueios
+for each row execute procedure public.cancelar_solicitacoes_de_bloqueio_removido();
+
 alter table public.perfis enable row level security;
 alter table public.bloqueios enable row level security;
+alter table public.solicitacoes_remocao enable row level security;
 
-grant select, update on public.perfis to authenticated;
+grant select on public.perfis to authenticated;
+revoke update on public.perfis from authenticated;
+grant update (nome, usuario, telefone, empresa, cnh, caminhao, bio, foto) on public.perfis to authenticated;
 grant select on public.bloqueios to anon, authenticated;
 grant insert, delete on public.bloqueios to authenticated;
+grant select, insert on public.solicitacoes_remocao to authenticated;
+revoke all on function public.usuario_eh_admin(uuid) from public;
+grant execute on function public.usuario_eh_admin(uuid) to authenticated;
+revoke all on function public.decidir_solicitacao_remocao(uuid, boolean, text) from public;
+grant execute on function public.decidir_solicitacao_remocao(uuid, boolean, text) to authenticated;
 
 drop policy if exists "Usuário lê o próprio perfil" on public.perfis;
 create policy "Usuário lê o próprio perfil"
@@ -108,9 +317,20 @@ on public.bloqueios for insert to authenticated
 with check ((select auth.uid()) = criado_por);
 
 drop policy if exists "Usuário exclui o próprio bloqueio" on public.bloqueios;
-create policy "Usuário exclui o próprio bloqueio"
+drop policy if exists "Autor ou admin exclui bloqueio" on public.bloqueios;
+create policy "Autor ou admin exclui bloqueio"
 on public.bloqueios for delete to authenticated
-using ((select auth.uid()) = criado_por);
+using ((select auth.uid()) = criado_por or public.usuario_eh_admin((select auth.uid())));
+
+drop policy if exists "Solicitante ou admin lê pedido" on public.solicitacoes_remocao;
+create policy "Solicitante ou admin lê pedido"
+on public.solicitacoes_remocao for select to authenticated
+using ((select auth.uid()) = solicitado_por or public.usuario_eh_admin((select auth.uid())));
+
+drop policy if exists "Usuário cria pedido de remoção" on public.solicitacoes_remocao;
+create policy "Usuário cria pedido de remoção"
+on public.solicitacoes_remocao for insert to authenticated
+with check ((select auth.uid()) = solicitado_por);
 
 do $$
 begin
@@ -122,6 +342,20 @@ begin
       and tablename = 'bloqueios'
   ) then
     alter publication supabase_realtime add table public.bloqueios;
+  end if;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'solicitacoes_remocao'
+  ) then
+    alter publication supabase_realtime add table public.solicitacoes_remocao;
   end if;
 end;
 $$;

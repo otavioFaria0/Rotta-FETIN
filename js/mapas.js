@@ -45,6 +45,47 @@
   // que passaram a exigir uma chave de API.
   const TILES_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
   const TILES_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  const CAUSAS_BLOQUEIO = window.TruckwayCausasBloqueio || Object.freeze({
+    rua_estreita: 'Rua estreita', fiacao_baixa: 'Fiação baixa', curva_fechada: 'Curva fechada',
+    ponte_baixa: 'Ponte ou viaduto baixo', limite_peso: 'Limite de peso', obra: 'Obra na via',
+    alagamento: 'Alagamento', deslizamento: 'Deslizamento', acidente: 'Acidente',
+    arvore_caida: 'Árvore caída', pavimento_intransitavel: 'Pavimento intransitável',
+    restricao_caminhoes: 'Restrição para caminhões', outro: 'Outro impedimento',
+  });
+
+  function _rotuloCausa(causa) { return CAUSAS_BLOQUEIO[causa] || CAUSAS_BLOQUEIO.outro; }
+
+  function _formatarDataHora(valor) {
+    if (!valor) return 'Data não informada';
+    const data = new Date(valor);
+    if (Number.isNaN(data.getTime())) return 'Data não informada';
+    return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(data);
+  }
+
+  function _criarCamposCausa(prefixo = 'bloqueio') {
+    const container = document.createElement('div');
+    container.className = 'bloqueio-campos';
+    const labelCausa = document.createElement('label');
+    labelCausa.setAttribute('for', `${prefixo}-causa`);
+    labelCausa.textContent = 'Causa do bloqueio';
+    const select = document.createElement('select');
+    select.id = `${prefixo}-causa`; select.required = true;
+    const placeholder = document.createElement('option');
+    placeholder.value = ''; placeholder.textContent = 'Selecione uma causa'; placeholder.disabled = true; placeholder.selected = true;
+    select.appendChild(placeholder);
+    Object.entries(CAUSAS_BLOQUEIO).forEach(([valor, rotulo]) => {
+      const option = document.createElement('option'); option.value = valor; option.textContent = rotulo; select.appendChild(option);
+    });
+    const labelObservacao = document.createElement('label');
+    labelObservacao.setAttribute('for', `${prefixo}-observacao`);
+    labelObservacao.textContent = 'Observação (opcional)';
+    const observacao = document.createElement('textarea');
+    observacao.id = `${prefixo}-observacao`; observacao.maxLength = 300; observacao.rows = 2;
+    observacao.placeholder = 'Ex.: acesso impossível para carreta longa';
+    labelCausa.appendChild(select); labelObservacao.appendChild(observacao);
+    container.append(labelCausa, labelObservacao);
+    return { container, select, observacao };
+  }
 
   // ══════════════════════════════════════════
   //  CICLO DE VIDA DO MAPA
@@ -306,7 +347,10 @@
           onEachFeature: (_, layer) => {
             // O Leaflet pode recriar o DOM do popup. Um elemento novo a cada
             // abertura mantém o listener de remoção confiável.
-            layer.bindPopup(() => _criarPopupBloqueio(feat.id, ehArea), { closeButton: true });
+            layer.bindPopup(() => _criarPopupBloqueio(feat, ehArea, {
+              onRemover: (id) => _removerBloqueio(id),
+              onFechar: () => _mapa?.closePopup(),
+            }), { closeButton: true, maxWidth: 310 });
             layer.on('click', () => layer.openPopup());
           },
         }).addTo(_camadaBloqueios);
@@ -315,24 +359,82 @@
     _atualizarPainelBloqueios();
   }
 
-  function _criarPopupBloqueio(id, ehArea) {
+  function _criarPopupBloqueio(bloqueio, ehArea, opcoes = {}) {
     const popup = document.createElement('div');
     popup.className = 'popup-bloqueio';
     const titulo = document.createElement('strong');
     titulo.textContent = ehArea ? 'Área bloqueada' : 'Via bloqueada';
-    const descricao = document.createElement('span');
-    descricao.textContent = 'Toque em remover para liberar este trecho.';
-    const remover = document.createElement('button');
-    remover.type = 'button';
-    remover.className = 'popup-bloqueio__remover';
-    remover.textContent = 'Remover bloqueio';
-    remover.addEventListener('click', (evento) => {
-      evento.preventDefault();
-      evento.stopPropagation();
-      void _removerBloqueio(id);
-      _mapa?.closePopup();
+    const propriedades = bloqueio?.properties || {};
+    const detalhes = document.createElement('dl'); detalhes.className = 'popup-bloqueio__detalhes';
+    [
+      ['Causa', _rotuloCausa(propriedades.causa)],
+      ['Adicionado por', `${propriedades.autor_nome || 'Usuário'} (@${propriedades.autor_usuario || 'desconhecido'})`],
+      ['Data e hora', _formatarDataHora(propriedades.criado_em)],
+    ].forEach(([termo, valor]) => {
+      const linha = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd');
+      dt.textContent = termo; dd.textContent = valor; linha.append(dt, dd); detalhes.appendChild(linha);
     });
-    popup.append(titulo, descricao, remover);
+    popup.append(titulo, detalhes);
+    if (propriedades.observacao) {
+      const observacao = document.createElement('p'); observacao.className = 'popup-bloqueio__observacao';
+      observacao.textContent = propriedades.observacao; popup.appendChild(observacao);
+    }
+
+    const acoes = document.createElement('div'); acoes.className = 'popup-bloqueio__acoes';
+    const carregando = document.createElement('span'); carregando.textContent = 'Verificando permissões…'; acoes.appendChild(carregando);
+    popup.appendChild(acoes);
+
+    void (async () => {
+      try {
+        const acesso = await window.SolicitacoesRemocaoDB?.podeRemover(bloqueio);
+        acoes.replaceChildren();
+        if (!acesso?.autenticado) {
+          const entrar = document.createElement('button'); entrar.type = 'button'; entrar.className = 'popup-bloqueio__solicitar';
+          entrar.textContent = 'Entrar para solicitar remoção';
+          entrar.addEventListener('click', () => { window.location.href = 'paginas/login.html'; });
+          acoes.appendChild(entrar); return;
+        }
+        if (acesso.podeRemover) {
+          const remover = document.createElement('button'); remover.type = 'button'; remover.className = 'popup-bloqueio__remover';
+          remover.textContent = acesso.admin && acesso.usuario?.id !== propriedades.criado_por ? 'Remover como Admin' : 'Remover bloqueio';
+          remover.addEventListener('click', async (evento) => {
+            evento.preventDefault(); evento.stopPropagation(); remover.disabled = true;
+            const removido = await (opcoes.onRemover || _removerBloqueio)(bloqueio.id);
+            if (removido) opcoes.onFechar?.(); else remover.disabled = false;
+          });
+          acoes.appendChild(remover); return;
+        }
+
+        const solicitar = document.createElement('button'); solicitar.type = 'button'; solicitar.className = 'popup-bloqueio__solicitar';
+        solicitar.textContent = 'Solicitar remoção';
+        solicitar.addEventListener('click', () => {
+          const formulario = document.createElement('form'); formulario.className = 'popup-bloqueio__form-remocao';
+          const label = document.createElement('label'); label.textContent = 'Por que este bloqueio deve ser removido?';
+          const motivo = document.createElement('textarea'); motivo.required = true; motivo.minLength = 10; motivo.maxLength = 500; motivo.rows = 3;
+          motivo.placeholder = 'Explique o que mudou no local…'; label.appendChild(motivo);
+          const feedback = document.createElement('span'); feedback.className = 'popup-bloqueio__feedback'; feedback.setAttribute('aria-live', 'polite');
+          const botoes = document.createElement('div');
+          const enviar = document.createElement('button'); enviar.type = 'submit'; enviar.textContent = 'Enviar pedido';
+          const cancelar = document.createElement('button'); cancelar.type = 'button'; cancelar.textContent = 'Cancelar';
+          cancelar.addEventListener('click', () => { acoes.replaceChildren(solicitar); });
+          botoes.append(enviar, cancelar); formulario.append(label, feedback, botoes); acoes.replaceChildren(formulario); motivo.focus();
+          formulario.addEventListener('submit', async (evento) => {
+            evento.preventDefault(); enviar.disabled = true; cancelar.disabled = true; feedback.textContent = 'Enviando…';
+            try {
+              await window.SolicitacoesRemocaoDB.solicitar(bloqueio.id, motivo.value);
+              const sucesso = document.createElement('span'); sucesso.className = 'popup-bloqueio__sucesso';
+              sucesso.textContent = 'Pedido enviado ao administrador.'; acoes.replaceChildren(sucesso);
+              window.dispatchEvent(new CustomEvent('truckway:solicitacao-remocao', { detail: { bloqueioId: bloqueio.id } }));
+            } catch (erro) {
+              feedback.textContent = erro.message || 'Não foi possível enviar o pedido.'; enviar.disabled = false; cancelar.disabled = false;
+            }
+          });
+        });
+        acoes.appendChild(solicitar);
+      } catch (erro) {
+        carregando.textContent = erro.message || 'Não foi possível verificar as permissões.';
+      }
+    })();
     return popup;
   }
 
@@ -416,6 +518,8 @@
     const painel = document.createElement('section');
     painel.className = 'mapa-desenho';
     painel.innerHTML = '<strong>Marcar trecho bloqueado</strong><span>Clique sobre a via para adicionar pontos.</span><div class="mapa-desenho__acoes"><button type="button" data-acao="desfazer">Desfazer</button><button type="button" data-acao="salvar" disabled>Salvar</button><button type="button" data-acao="cancelar">Cancelar</button></div>';
+    const camposCausa = _criarCamposCausa(`mapa-bloqueio-${Date.now()}`);
+    painel.insertBefore(camposCausa.container, painel.querySelector('.mapa-desenho__acoes'));
     wrapper.appendChild(painel);
     const descricao = painel.querySelector('span');
     const desfazer = painel.querySelector('[data-acao="desfazer"]');
@@ -427,7 +531,7 @@
       pontos.forEach((ponto, indice) => L.circleMarker(ponto, { radius: 5, color: '#b91c1c', fillColor: '#fff', fillOpacity: 1, weight: 3 }).bindTooltip(String(indice + 1), { permanent: true, direction: 'top', className: 'mapa-desenho__numero' }).addTo(camadaPrevia));
       if (pontos.length > 1) L.polyline(pontos, { color: '#dc2626', weight: 5, dashArray: '8 8', lineCap: 'round' }).addTo(camadaPrevia);
       descricao.textContent = pontos.length ? `${pontos.length} ponto${pontos.length === 1 ? '' : 's'} marcado${pontos.length === 1 ? '' : 's'} — siga o eixo da via.` : 'Clique sobre a via para adicionar pontos.';
-      salvar.disabled = pontos.length < 2;
+      salvar.disabled = pontos.length < 2 || !camposCausa.select.value;
       desfazer.disabled = !pontos.length;
     }
     function onMapClick(e) { pontos.push([e.latlng.lat, e.latlng.lng]); atualizarPrevia(); }
@@ -441,13 +545,18 @@
       if (mostrarMensagem) _exibirToast('Desenho cancelado.');
     }
     async function concluir() {
-      if (pontos.length < 2) return;
+      if (pontos.length < 2 || !camposCausa.select.value) return;
       const coords = pontos.map(([lat, lon]) => [lon, lat]);
-      encerrar();
-      await _adicionarBloqueio({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: { via_bloqueada: true } });
+      salvar.disabled = true;
+      const salvo = await _adicionarBloqueio({
+        type: 'Feature', geometry: { type: 'LineString', coordinates: coords },
+        properties: { via_bloqueada: true, causa: camposCausa.select.value, observacao: camposCausa.observacao.value.trim() },
+      });
+      if (salvo) encerrar(); else atualizarPrevia();
     }
     _desenhoBloqueio = { cancelar: cancelarDesenho };
     desfazer.addEventListener('click', () => { pontos.pop(); atualizarPrevia(); });
+    camposCausa.select.addEventListener('change', atualizarPrevia);
     salvar.addEventListener('click', concluir);
     cancelar.addEventListener('click', () => cancelarDesenho());
     _mapa.on('click', onMapClick);
@@ -473,6 +582,9 @@
   window.TruckwayRemoverBloqueio = (idOuIndice) => _removerBloqueio(idOuIndice);
   window.TruckwayObterBloqueios = () => [..._bloqueios];
   window.TruckwayStartDrawBloqueio = () => _startDrawBloqueio();
+  window.TruckwayCriarPopupBloqueio = (bloqueio, ehArea, opcoes) => _criarPopupBloqueio(bloqueio, ehArea, opcoes);
+  window.TruckwayCriarCamposCausa = (prefixo) => _criarCamposCausa(prefixo);
+  window.TruckwayRotuloCausa = _rotuloCausa;
   _publicarBloqueios();
   window.TruckwayBloqueiosProntos = _carregarBloqueios({ preservarViewport: true });
   _resetMapaProntoPromise();
@@ -796,15 +908,12 @@
     _bloqueios.forEach((bloqueio, indice) => {
       const item = document.createElement('div'); item.className = 'painel-bloqueios__item';
       const texto = document.createElement('span');
-      texto.textContent = `${/Polygon/.test(bloqueio.geometry?.type || '') ? 'Área' : 'Trecho'} bloqueado ${indice + 1}`;
+      texto.textContent = `${_rotuloCausa(bloqueio.properties?.causa)} · @${bloqueio.properties?.autor_usuario || 'desconhecido'}`;
       const acoes = document.createElement('span'); acoes.className = 'painel-bloqueios__acoes';
       const ver = document.createElement('button');
       ver.type = 'button'; ver.className = 'painel-bloqueios__ver'; ver.textContent = 'Ver';
       ver.addEventListener('click', () => _verBloqueioNoMapa(bloqueio.id));
-      const remover = document.createElement('button');
-      remover.type = 'button'; remover.className = 'painel-bloqueios__remover'; remover.textContent = 'Remover';
-      remover.addEventListener('click', () => { void _removerBloqueio(bloqueio.id); });
-      acoes.append(ver, remover); item.append(texto, acoes); painel.appendChild(item);
+      acoes.append(ver); item.append(texto, acoes); painel.appendChild(item);
     });
   }
 
@@ -813,7 +922,13 @@
     if (!_mapa || !bloqueio?.geometry) return;
     try {
       const limites = L.geoJSON(bloqueio).getBounds();
-      if (limites.isValid()) _mapa.fitBounds(limites, { padding: [65, 65], maxZoom: 16, animate: true });
+      if (limites.isValid()) {
+        _mapa.fitBounds(limites, { padding: [65, 65], maxZoom: 16, animate: true });
+        L.popup({ maxWidth: 310 }).setLatLng(limites.getCenter()).setContent(_criarPopupBloqueio(
+          bloqueio, /Polygon/.test(bloqueio.geometry?.type || ''),
+          { onRemover: (bloqueioId) => _removerBloqueio(bloqueioId), onFechar: () => _mapa?.closePopup() },
+        )).openOn(_mapa);
+      }
     } catch (erro) { console.warn('Não foi possível localizar o bloqueio', erro); }
   }
 

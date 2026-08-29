@@ -58,24 +58,19 @@
         </a>
 
         <div class="acoes-cabecalho">
-          <button class="botao-icone" type="button" aria-label="Notificações">
+          <button class="botao-icone" id="botaoNotificacoes" type="button" aria-label="Notificações">
             <img src="conteudos/icones/sino.png" alt="" aria-hidden="true" />
           </button>
 
           <section class="menu-notificacoes" id="menuNotificacoes" aria-label="Notificações" hidden>
             <div class="menu-notificacoes__topo">
               <strong>Notificações</strong>
-              <span>1 nova</span>
+              <span id="contadorNotificacoes">Nenhuma nova</span>
             </div>
-            <article class="notificacao-item notificacao-item--nova">
-              <span class="notificacao-item__icone" aria-hidden="true">🛣️</span>
-              <div>
-                <strong>Rota monitorada</strong>
-                <p>Exemplo: um bloqueio ou ponto de apoio importante aparecerá aqui.</p>
-                <time datetime="PT0M">Agora mesmo</time>
-              </div>
-            </article>
-            <p class="menu-notificacoes__rodape">Novos alertas ficarão disponíveis nesta área.</p>
+            <div id="listaNotificacoes" class="lista-notificacoes">
+              <p class="notificacoes-vazio">Carregando notificações…</p>
+            </div>
+            <p class="menu-notificacoes__rodape" id="rodapeNotificacoes">Os pedidos de remoção aparecerão nesta área.</p>
           </section>
 
           <button
@@ -202,6 +197,7 @@
     <script src="js/config.js" defer></script>
     <script src="js/supabase.js" defer></script>
     <script src="js/auth.js" defer></script>
+    <script src="js/notificacoes.js" defer></script>
     <script src="js/dados.js" defer></script>
     <script src="js/principal.js?v=3" defer></script>
     <script src="js/roteador.js" defer></script>

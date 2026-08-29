@@ -74,13 +74,14 @@
         const manageCard = document.createElement('button');
         manageCard.className = 'categoria-card';
         manageCard.type = 'button';
-        manageCard.innerHTML = `<span class="cat-icone">🗂️</span><strong>Gerenciar bloqueios</strong><small>Ver / remover trechos bloqueados</small>`;
+        manageCard.innerHTML = `<span class="cat-icone">🗂️</span><strong>Consultar bloqueios</strong><small>Veja causas, autoria e detalhes dos trechos</small>`;
         manageCard.addEventListener('click', () => {
           const bloqueios = (window.TruckwayBloqueiosGeoJSON && window.TruckwayBloqueiosGeoJSON.features) || [];
           const list = bloqueios.map((b, i) => {
             const first = b.geometry?.coordinates?.[0];
             const coords = first ? `${first[1].toFixed(4)}, ${first[0].toFixed(4)}` : 'sem coords';
-            return `<li data-idx="${i}"><strong>Bloqueio ${i+1}</strong> — ${coords} <button class="remover-bloqueio">Remover</button></li>`;
+            const causa = window.TruckwayRotuloCausa?.(b.properties?.causa) || 'Bloqueio';
+            return `<li data-idx="${i}"><strong>${causa}</strong> — ${coords}</li>`;
           }).join('') || '<li>(nenhum bloqueio salvo)</li>';
 
           const modal = document.createElement('div');
@@ -89,16 +90,6 @@
           modal.innerHTML = `<div style="background:#fff;border-radius:8px;max-width:520px;width:100%;padding:18px;box-shadow:0 6px 20px rgba(0,0,0,0.2)"><h3>Bloqueios salvos</h3><ul style="margin:12px 0 18px;padding-left:18px">${list}</ul><div style="text-align:right"><button class="fechar">Fechar</button></div></div>`;
           document.body.appendChild(modal);
 
-          modal.querySelectorAll('.remover-bloqueio').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-              const li = e.target.closest('li');
-              const idx = Number(li.dataset.idx);
-              if (confirm('Remover este bloqueio?')) {
-                if (typeof window.TruckwayRemoverBloqueio === 'function') window.TruckwayRemoverBloqueio(idx);
-                modal.remove();
-              }
-            });
-          });
           // Se os bloqueios mudarem enquanto o modal estiver aberto, atualizar listagem simples a cada 1s
           const interval = setInterval(() => {
             const novos = (window.TruckwayBloqueiosGeoJSON && window.TruckwayBloqueiosGeoJSON.features) || [];
