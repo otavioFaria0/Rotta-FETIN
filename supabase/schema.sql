@@ -144,6 +144,17 @@ create table if not exists public.bloqueios_ignorados (
 create index if not exists bloqueios_ignorados_usuario_idx
 on public.bloqueios_ignorados (ignorado_por, ignorado_em desc);
 
+-- Preferência inversa: força um bloqueio dimensional liberado pela categoria
+-- a participar somente das rotas do usuário que optou por mais cautela.
+create table if not exists public.bloqueios_ativados (
+  bloqueio_id uuid not null references public.bloqueios(id) on delete cascade,
+  ativado_por uuid not null references auth.users(id) on delete cascade,
+  ativado_em timestamptz not null default now(),
+  primary key (bloqueio_id, ativado_por)
+);
+create index if not exists bloqueios_ativados_usuario_idx
+on public.bloqueios_ativados (ativado_por, ativado_em desc);
+
 create unique index if not exists solicitacoes_remocao_pendente_unica_idx
 on public.solicitacoes_remocao (bloqueio_id, solicitado_por)
 where status = 'pendente';
@@ -171,6 +182,53 @@ as $$
       where id = usuario_id
         and lower(trim(email)) = 'admintruckway@gmail.com'
     );
+$$;
+
+-- Atualiza a preferência individual de forma atômica. Assim um mesmo usuário
+-- nunca consegue manter o mesmo bloqueio simultaneamente ignorado e ativado.
+create or replace function public.definir_preferencia_bloqueio(
+  alvo_bloqueio_id uuid,
+  nova_preferencia text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  usuario_atual uuid := auth.uid();
+  autor_bloqueio uuid;
+begin
+  if usuario_atual is null then
+    raise exception 'É necessário estar autenticado para alterar esta preferência.';
+  end if;
+  if nova_preferencia not in ('padrao', 'ignorado', 'ativado') then
+    raise exception 'Preferência de bloqueio inválida.';
+  end if;
+
+  select criado_por into autor_bloqueio
+  from public.bloqueios
+  where id = alvo_bloqueio_id and ativo = true;
+  if not found then
+    raise exception 'Bloqueio ativo não encontrado.';
+  end if;
+  if nova_preferencia = 'ignorado' and autor_bloqueio = usuario_atual then
+    raise exception 'O autor não pode ignorar o próprio bloqueio.';
+  end if;
+
+  delete from public.bloqueios_ignorados
+  where bloqueio_id = alvo_bloqueio_id and ignorado_por = usuario_atual;
+  delete from public.bloqueios_ativados
+  where bloqueio_id = alvo_bloqueio_id and ativado_por = usuario_atual;
+
+  if nova_preferencia = 'ignorado' then
+    insert into public.bloqueios_ignorados (bloqueio_id, ignorado_por)
+    values (alvo_bloqueio_id, usuario_atual);
+  elsif nova_preferencia = 'ativado' then
+    insert into public.bloqueios_ativados (bloqueio_id, ativado_por)
+    values (alvo_bloqueio_id, usuario_atual);
+  end if;
+end;
 $$;
 
 -- Promove a conta administrativa já existente. A senha nunca deve ser
@@ -367,6 +425,7 @@ alter table public.perfis enable row level security;
 alter table public.bloqueios enable row level security;
 alter table public.solicitacoes_remocao enable row level security;
 alter table public.bloqueios_ignorados enable row level security;
+alter table public.bloqueios_ativados enable row level security;
 
 grant select on public.perfis to authenticated;
 revoke update on public.perfis from authenticated;
@@ -374,11 +433,16 @@ grant update (nome, usuario, telefone, empresa, cnh, caminhao, bio, foto, veicul
 grant select on public.bloqueios to anon, authenticated;
 grant insert, delete on public.bloqueios to authenticated;
 grant select, insert on public.solicitacoes_remocao to authenticated;
-grant select, insert, delete on public.bloqueios_ignorados to authenticated;
+revoke insert, delete on public.bloqueios_ignorados from authenticated;
+revoke insert, delete on public.bloqueios_ativados from authenticated;
+grant select on public.bloqueios_ignorados to authenticated;
+grant select on public.bloqueios_ativados to authenticated;
 revoke all on function public.usuario_eh_admin(uuid) from public;
 grant execute on function public.usuario_eh_admin(uuid) to authenticated;
 revoke all on function public.decidir_solicitacao_remocao(uuid, boolean, text) from public;
 grant execute on function public.decidir_solicitacao_remocao(uuid, boolean, text) to authenticated;
+revoke all on function public.definir_preferencia_bloqueio(uuid, text) from public;
+grant execute on function public.definir_preferencia_bloqueio(uuid, text) to authenticated;
 
 drop policy if exists "Usuário lê o próprio perfil" on public.perfis;
 create policy "Usuário lê o próprio perfil"
@@ -440,6 +504,27 @@ create policy "Usuário reativa bloqueio ignorado"
 on public.bloqueios_ignorados for delete to authenticated
 using ((select auth.uid()) = ignorado_por);
 
+drop policy if exists "Usuário lê os próprios bloqueios ativados" on public.bloqueios_ativados;
+create policy "Usuário lê os próprios bloqueios ativados"
+on public.bloqueios_ativados for select to authenticated
+using ((select auth.uid()) = ativado_por);
+
+drop policy if exists "Usuário ativa bloqueio para si" on public.bloqueios_ativados;
+create policy "Usuário ativa bloqueio para si"
+on public.bloqueios_ativados for insert to authenticated
+with check (
+  (select auth.uid()) = ativado_por
+  and exists (
+    select 1 from public.bloqueios as b
+    where b.id = bloqueios_ativados.bloqueio_id and b.ativo = true
+  )
+);
+
+drop policy if exists "Usuário libera bloqueio ativado" on public.bloqueios_ativados;
+create policy "Usuário libera bloqueio ativado"
+on public.bloqueios_ativados for delete to authenticated
+using ((select auth.uid()) = ativado_por);
+
 do $$
 begin
   if not exists (
@@ -450,6 +535,20 @@ begin
       and tablename = 'bloqueios'
   ) then
     alter publication supabase_realtime add table public.bloqueios;
+  end if;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'bloqueios_ativados'
+  ) then
+    alter publication supabase_realtime add table public.bloqueios_ativados;
   end if;
 end;
 $$;

@@ -37,10 +37,18 @@ assert.doesNotMatch(rota, /setInterval\(\(\) => \{ try \{ _desenharBloqueiosRota
 assert.match(schema, /revoke update on public\.perfis from authenticated/);
 assert.match(schema, /grant update \(nome, usuario, telefone, empresa, cnh, caminhao, bio, foto, veiculo_categoria\)/);
 assert.match(schema, /create table if not exists public\.bloqueios_ignorados/);
+assert.match(schema, /create table if not exists public\.bloqueios_ativados/);
+assert.match(schema, /create or replace function public\.definir_preferencia_bloqueio/);
 assert.match(schema, /Usuário ignora bloqueio de outra pessoa/);
 assert.match(schema, /veiculo_categoria text not null default 'nao_informado'/);
 assert.match(supabase, /definirIgnorado/);
+assert.match(supabase, /definirAtivado/);
 assert.match(mapas, /Ignorar para minhas rotas/);
+assert.match(mapas, /Ativar para minhas rotas/);
+assert.match(mapas, /ZOOM_MIN_BLOQUEIOS = 12/);
+assert.match(mapas, /PANE_BLOQUEIOS/);
+assert.match(rota, /ZOOM_MIN_BLOQUEIOS = 12/);
+assert.match(rota, /pane: PANE_ROTA/);
 assert.match(rota, /_obterBloqueiosParaRota/);
 assert.match(veiculos, /afetaCategoria/);
 assert.match(veiculos, /carreta_4e/);

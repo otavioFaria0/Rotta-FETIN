@@ -40,6 +40,19 @@ test('bloqueios antigos continuam seguros e bloqueios ignorados não desviam', (
   assert.equal(api.afetaCategoria({ properties: { veiculo_categoria: 'caminhao_3_4', ignorado_pelo_usuario: true } }, 'rodotrem_9e'), false);
 });
 
+test('ativação individual força apenas o bloqueio liberado escolhido', () => {
+  const { api } = carregarCatalogo();
+  const liberado = { properties: { veiculo_categoria: 'bitrem_7e', causa: 'curva_fechada' } };
+  assert.equal(api.afetaNaturalmente(liberado, 'carreta_5e'), false);
+  assert.equal(api.afetaCategoria(liberado, 'carreta_5e'), false);
+  assert.equal(api.afetaCategoria({
+    properties: { ...liberado.properties, ativado_pelo_usuario: true },
+  }, 'carreta_5e'), true);
+  assert.equal(api.afetaCategoria({
+    properties: { ...liberado.properties, ativado_pelo_usuario: true, ignorado_pelo_usuario: true },
+  }, 'carreta_5e'), false);
+});
+
 test('riscos que fecham a via afetam todas as categorias', () => {
   const { api } = carregarCatalogo();
   const acidenteReportadoPorBitrem = { properties: { veiculo_categoria: 'bitrem_7e', causa: 'acidente' } };

@@ -54,7 +54,7 @@
 
   function mensagemErroBanco(error, padrao) {
     if (error?.code === "23505") return "Você já possui um pedido pendente para este bloqueio.";
-    if (/solicitacoes_remocao|bloqueios_ignorados|column .*(causa|autor_|observacao|veiculo_categoria)|veiculo_categoria_valida|schema cache/i.test(error?.message || "")) {
+    if (/solicitacoes_remocao|bloqueios_ignorados|bloqueios_ativados|definir_preferencia_bloqueio|column .*(causa|autor_|observacao|veiculo_categoria)|veiculo_categoria_valida|schema cache/i.test(error?.message || "")) {
       return "O banco ainda não recebeu a atualização de bloqueios. Execute supabase/schema.sql no SQL Editor.";
     }
     return error?.message || padrao;
@@ -75,6 +75,7 @@
         autor_usuario: registro.autor_usuario || "desconhecido",
         veiculo_categoria: registro.veiculo_categoria || "nao_informado",
         ignorado_pelo_usuario: Boolean(registro.ignorado_pelo_usuario),
+        ativado_pelo_usuario: Boolean(registro.ativado_pelo_usuario),
         criado_em: registro.criado_em || null,
         atualizado_em: registro.atualizado_em || null,
       },
@@ -127,19 +128,24 @@
       }
       if (error) throw error;
       let ignorados = new Set();
+      let ativados = new Set();
       const { data: sessao } = await window.TruckwaySupabase.auth.getUser();
       if (sessao.user) {
-        const respostaIgnorados = await window.TruckwaySupabase
-          .from("bloqueios_ignorados")
-          .select("bloqueio_id")
-          .eq("ignorado_por", sessao.user.id);
+        const [respostaIgnorados, respostaAtivados] = await Promise.all([
+          window.TruckwaySupabase.from("bloqueios_ignorados").select("bloqueio_id").eq("ignorado_por", sessao.user.id),
+          window.TruckwaySupabase.from("bloqueios_ativados").select("bloqueio_id").eq("ativado_por", sessao.user.id),
+        ]);
         if (!respostaIgnorados.error) {
           ignorados = new Set((respostaIgnorados.data || []).map((item) => String(item.bloqueio_id)));
+        }
+        if (!respostaAtivados.error) {
+          ativados = new Set((respostaAtivados.data || []).map((item) => String(item.bloqueio_id)));
         }
       }
       return (data || []).map((registro) => transformarEmFeature({
         ...registro,
         ignorado_pelo_usuario: ignorados.has(String(registro.id)),
+        ativado_pelo_usuario: ativados.has(String(registro.id)),
       }));
     },
 
@@ -184,26 +190,26 @@
       return true;
     },
 
-    async definirIgnorado(id, ignorado) {
+    async definirPreferencia(id, preferencia) {
       const { data: sessao, error: erroSessao } = await window.TruckwaySupabase.auth.getUser();
       if (erroSessao) throw erroSessao;
-      if (!sessao.user) throw new Error("Faça login para ignorar um bloqueio.");
-      if (ignorado) {
-        const { error } = await window.TruckwaySupabase
-          .from("bloqueios_ignorados")
-          .insert({ bloqueio_id: id, ignorado_por: sessao.user.id });
-        if (error && error.code !== "23505") {
-          throw new Error(mensagemErroBanco(error, "Não foi possível ignorar o bloqueio."));
-        }
-      } else {
-        const { error } = await window.TruckwaySupabase
-          .from("bloqueios_ignorados")
-          .delete()
-          .eq("bloqueio_id", id)
-          .eq("ignorado_por", sessao.user.id);
-        if (error) throw new Error(mensagemErroBanco(error, "Não foi possível reativar o bloqueio."));
-      }
+      if (!sessao.user) throw new Error("Faça login para alterar este bloqueio nas suas rotas.");
+      const valor = String(preferencia || "padrao").trim().toLowerCase();
+      if (!["padrao", "ignorado", "ativado"].includes(valor)) throw new Error("Preferência de bloqueio inválida.");
+      const { error } = await window.TruckwaySupabase.rpc("definir_preferencia_bloqueio", {
+        alvo_bloqueio_id: id,
+        nova_preferencia: valor,
+      });
+      if (error) throw new Error(mensagemErroBanco(error, "Não foi possível atualizar o bloqueio."));
       return true;
+    },
+
+    async definirIgnorado(id, ignorado) {
+      return this.definirPreferencia(id, ignorado ? "ignorado" : "padrao");
+    },
+
+    async definirAtivado(id, ativado) {
+      return this.definirPreferencia(id, ativado ? "ativado" : "padrao");
     },
 
     assinarAoVivo(aoMudar, nomeCanal = "bloqueios-publicos") {
@@ -213,10 +219,11 @@
         .subscribe();
     },
 
-    assinarIgnorados(aoMudar) {
+    assinarPreferencias(aoMudar) {
       return window.TruckwaySupabase
-        .channel("bloqueios-ignorados-usuario")
+        .channel("preferencias-bloqueios-usuario")
         .on("postgres_changes", { event: "*", schema: "public", table: "bloqueios_ignorados" }, aoMudar)
+        .on("postgres_changes", { event: "*", schema: "public", table: "bloqueios_ativados" }, aoMudar)
         .subscribe();
     },
   };
@@ -232,6 +239,7 @@
         ...contexto,
         ehAutor,
         ignorado: Boolean(bloqueio?.properties?.ignorado_pelo_usuario),
+        ativado: Boolean(bloqueio?.properties?.ativado_pelo_usuario),
         podeRemover: Boolean(contexto.autenticado && (contexto.admin || ehAutor)),
       };
     },

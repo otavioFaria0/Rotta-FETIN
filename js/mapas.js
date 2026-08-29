@@ -31,7 +31,7 @@
   let _layerTile     = null;          // referência à camada de tiles
   let _desenhoBloqueio = null;
   let _canalBloqueios = null;
-  let _canalBloqueiosIgnorados = null;
+  let _canalPreferenciasBloqueios = null;
   let _assinaturaBloqueiosDesenhados = null;
   let _versaoBloqueios = 0;
   let _sequenciaSincronizacaoBloqueios = 0;
@@ -47,6 +47,9 @@
   // que passaram a exigir uma chave de API.
   const TILES_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
   const TILES_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  const ZOOM_MIN_BLOQUEIOS = 12;
+  const PANE_ROTA = 'truckway-rota';
+  const PANE_BLOQUEIOS = 'truckway-bloqueios';
   const CAUSAS_BLOQUEIO = window.TruckwayCausasBloqueio || Object.freeze({
     rua_estreita: 'Rua estreita', fiacao_baixa: 'Fiação baixa', curva_fechada: 'Curva fechada',
     ponte_baixa: 'Ponte ou viaduto baixo', limite_peso: 'Limite de peso', obra: 'Obra na via',
@@ -62,6 +65,22 @@
     const data = new Date(valor);
     if (Number.isNaN(data.getTime())) return 'Data não informada';
     return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(data);
+  }
+
+  function _configurarPanesDoMapa() {
+    if (!_mapa) return;
+    const paneRota = _mapa.getPane(PANE_ROTA) || _mapa.createPane(PANE_ROTA);
+    const paneBloqueios = _mapa.getPane(PANE_BLOQUEIOS) || _mapa.createPane(PANE_BLOQUEIOS);
+    paneRota.style.zIndex = '430';
+    paneBloqueios.style.zIndex = '460';
+  }
+
+  function _atualizarVisibilidadeBloqueios() {
+    if (!_mapa || !_camadaBloqueios) return;
+    const deveExibir = _mapa.getZoom() >= ZOOM_MIN_BLOQUEIOS;
+    const estaExibindo = _mapa.hasLayer(_camadaBloqueios);
+    if (deveExibir && !estaExibindo) _camadaBloqueios.addTo(_mapa);
+    if (!deveExibir && estaExibindo) _mapa.removeLayer(_camadaBloqueios);
   }
 
   function _criarCamposCausa(prefixo = 'bloqueio') {
@@ -165,6 +184,7 @@
       attribution: TILES_ATTRIBUTION,
       maxZoom: 19,
     }).addTo(_mapa);
+    _configurarPanesDoMapa();
 
     document.querySelector('.mapa-wrapper')?.classList.toggle('mapa-wrapper--noite', _modoNoturno);
 
@@ -177,6 +197,7 @@
 
     _adicionarPOIs();
     _mapa.on('zoomend', _atualizarEscalaPOIs);
+    _mapa.on('zoomend', _atualizarVisibilidadeBloqueios);
     _atualizarEscalaPOIs();
     // A carga central começa quando o módulo é aberto. Ao recriar o mapa,
     // apenas desenhe o estado já sincronizado, sem duplicar a consulta/realtime.
@@ -342,9 +363,9 @@
         console.warn('Não foi possível acompanhar bloqueios em tempo real:', erro.message || erro);
       }
     }
-    if (!_canalBloqueiosIgnorados && window.BloqueiosDB?.assinarIgnorados) {
+    if (!_canalPreferenciasBloqueios && window.BloqueiosDB?.assinarPreferencias) {
       try {
-        _canalBloqueiosIgnorados = window.BloqueiosDB.assinarIgnorados(() => {
+        _canalPreferenciasBloqueios = window.BloqueiosDB.assinarPreferencias(() => {
           void _carregarBloqueios({ preservarViewport: true });
         });
       } catch (erro) {
@@ -355,7 +376,8 @@
 
   function _desenharBloqueios() {
     if (!_mapa) return;
-    if (!_camadaBloqueios) _camadaBloqueios = L.layerGroup().addTo(_mapa);
+    if (!_camadaBloqueios) _camadaBloqueios = L.layerGroup();
+    _atualizarVisibilidadeBloqueios();
     const assinaturaAtual = `${window.TruckwayVeiculos?.obter?.() || 'toco_2e'}:${JSON.stringify(_bloqueios)}`;
     // Não recrie camadas idênticas: além do trabalho desnecessário, isso fecha
     // popups e destrói qualquer texto que a pessoa esteja digitando.
@@ -376,6 +398,7 @@
         const afetaVeiculo = window.TruckwayVeiculos?.afetaCategoria?.(feat) !== false;
         const cor = ignorado ? '#64748b' : (afetaVeiculo ? '#dc2626' : '#d97706');
         L.geoJSON(feat, {
+          pane: PANE_BLOQUEIOS,
           style: {
             color: cor, weight: ehArea ? 3 : 7, opacity: ignorado || !afetaVeiculo ? 0.68 : 0.95,
             fillColor: cor, fillOpacity: ehArea ? (ignorado || !afetaVeiculo ? 0.12 : 0.24) : 0,
@@ -388,6 +411,7 @@
             layer.bindPopup(() => _criarPopupBloqueio(feat, ehArea, {
               onRemover: (id) => _removerBloqueio(id),
               onIgnorar: (id, valor) => _definirBloqueioIgnorado(id, valor),
+              onAtivar: (id, valor) => _definirBloqueioAtivado(id, valor),
               onFechar: () => _mapa?.closePopup(),
             }), { closeButton: true, maxWidth: 310 });
             layer.on('click', () => layer.openPopup());
@@ -412,12 +436,16 @@
     const propriedades = bloqueio?.properties || {};
     const veiculoAtual = window.TruckwayVeiculos?.obter?.() || 'toco_2e';
     const ignorado = Boolean(propriedades.ignorado_pelo_usuario);
+    const ativado = Boolean(propriedades.ativado_pelo_usuario);
+    const afetaNaturalmente = window.TruckwayVeiculos?.afetaNaturalmente?.(bloqueio, veiculoAtual) !== false;
     const afetaVeiculo = window.TruckwayVeiculos?.afetaCategoria?.(bloqueio, veiculoAtual) !== false;
     const statusPessoal = ignorado
       ? 'Ignorado por você — não altera suas rotas'
-      : (afetaVeiculo
+      : (ativado
+        ? 'Ativado por você — suas rotas desviam deste local'
+        : (afetaVeiculo
         ? `Ativo para ${window.TruckwayVeiculos?.rotulo?.(veiculoAtual) || veiculoAtual}`
-        : `${window.TruckwayVeiculos?.rotulo?.(veiculoAtual) || veiculoAtual} pode passar`);
+        : `${window.TruckwayVeiculos?.rotulo?.(veiculoAtual) || veiculoAtual} está liberado para passar`));
     const detalhes = document.createElement('dl'); detalhes.className = 'popup-bloqueio__detalhes';
     [
       ['Causa', _rotuloCausa(propriedades.causa)],
@@ -445,10 +473,13 @@
         acoes.replaceChildren();
         if (!acesso?.autenticado) {
           const entrar = document.createElement('button'); entrar.type = 'button'; entrar.className = 'popup-bloqueio__solicitar';
-          entrar.textContent = 'Entrar para ignorar ou pedir remoção';
+          entrar.textContent = 'Entrar para personalizar ou pedir remoção';
           entrar.addEventListener('click', () => { window.location.href = 'paginas/login.html'; });
           acoes.appendChild(entrar); return;
         }
+        const botoesPadrao = [];
+        const mostrarBotoesPadrao = () => acoes.replaceChildren(...botoesPadrao);
+
         if (acesso.podeRemover) {
           const remover = document.createElement('button'); remover.type = 'button'; remover.className = 'popup-bloqueio__remover';
           remover.textContent = acesso.admin && acesso.usuario?.id !== propriedades.criado_por ? 'Remover como Admin' : 'Remover bloqueio';
@@ -457,22 +488,46 @@
             const removido = await (opcoes.onRemover || _removerBloqueio)(bloqueio.id);
             if (removido) opcoes.onFechar?.(); else remover.disabled = false;
           });
-          acoes.appendChild(remover); return;
+          botoesPadrao.push(remover);
         }
 
-        const ignorar = document.createElement('button');
-        ignorar.type = 'button';
-        ignorar.className = acesso.ignorado ? 'popup-bloqueio__reativar' : 'popup-bloqueio__ignorar';
-        ignorar.textContent = acesso.ignorado ? 'Reativar para minhas rotas' : 'Ignorar para minhas rotas';
-        ignorar.addEventListener('click', async (evento) => {
-          evento.preventDefault(); evento.stopPropagation(); ignorar.disabled = true;
-          const atualizado = await (opcoes.onIgnorar || _definirBloqueioIgnorado)(bloqueio.id, !acesso.ignorado);
-          if (atualizado) opcoes.onFechar?.(); else ignorar.disabled = false;
-        });
+        if (acesso.ignorado) {
+          const restaurar = document.createElement('button');
+          restaurar.type = 'button'; restaurar.className = 'popup-bloqueio__reativar';
+          restaurar.textContent = 'Restaurar regra da categoria';
+          restaurar.addEventListener('click', async (evento) => {
+            evento.preventDefault(); evento.stopPropagation(); restaurar.disabled = true;
+            const atualizado = await (opcoes.onIgnorar || _definirBloqueioIgnorado)(bloqueio.id, false);
+            if (atualizado) opcoes.onFechar?.(); else restaurar.disabled = false;
+          });
+          botoesPadrao.push(restaurar);
+        } else if (acesso.ativado || !afetaNaturalmente) {
+          const ativar = document.createElement('button');
+          ativar.type = 'button';
+          ativar.className = acesso.ativado ? 'popup-bloqueio__liberar' : 'popup-bloqueio__ativar';
+          ativar.textContent = acesso.ativado ? 'Voltar a liberar para meu veículo' : 'Ativar para minhas rotas';
+          ativar.addEventListener('click', async (evento) => {
+            evento.preventDefault(); evento.stopPropagation(); ativar.disabled = true;
+            const atualizado = await (opcoes.onAtivar || _definirBloqueioAtivado)(bloqueio.id, !acesso.ativado);
+            if (atualizado) opcoes.onFechar?.(); else ativar.disabled = false;
+          });
+          botoesPadrao.push(ativar);
+        } else if (!acesso.ehAutor) {
+          const ignorar = document.createElement('button');
+          ignorar.type = 'button'; ignorar.className = 'popup-bloqueio__ignorar';
+          ignorar.textContent = 'Ignorar para minhas rotas';
+          ignorar.addEventListener('click', async (evento) => {
+            evento.preventDefault(); evento.stopPropagation(); ignorar.disabled = true;
+            const atualizado = await (opcoes.onIgnorar || _definirBloqueioIgnorado)(bloqueio.id, true);
+            if (atualizado) opcoes.onFechar?.(); else ignorar.disabled = false;
+          });
+          botoesPadrao.push(ignorar);
+        }
 
-        const solicitar = document.createElement('button'); solicitar.type = 'button'; solicitar.className = 'popup-bloqueio__solicitar';
-        solicitar.textContent = 'Solicitar remoção';
-        solicitar.addEventListener('click', (evento) => {
+        if (!acesso.podeRemover) {
+          const solicitar = document.createElement('button'); solicitar.type = 'button'; solicitar.className = 'popup-bloqueio__solicitar';
+          solicitar.textContent = 'Solicitar remoção';
+          solicitar.addEventListener('click', (evento) => {
           evento.preventDefault(); evento.stopPropagation();
           const formulario = document.createElement('form'); formulario.className = 'popup-bloqueio__form-remocao';
           const label = document.createElement('label'); label.textContent = 'Por que este bloqueio deve ser removido?';
@@ -484,7 +539,7 @@
           const cancelar = document.createElement('button'); cancelar.type = 'button'; cancelar.textContent = 'Cancelar';
           cancelar.addEventListener('click', (eventoCancelar) => {
             eventoCancelar.preventDefault(); eventoCancelar.stopPropagation();
-            acoes.replaceChildren(ignorar, solicitar);
+            mostrarBotoesPadrao();
           });
           botoes.append(enviar, cancelar); formulario.append(label, feedback, botoes); acoes.replaceChildren(formulario); motivo.focus();
           formulario.addEventListener('submit', async (evento) => {
@@ -498,8 +553,10 @@
               feedback.textContent = erro.message || 'Não foi possível enviar o pedido.'; enviar.disabled = false; cancelar.disabled = false;
             }
           });
-        });
-        acoes.append(ignorar, solicitar);
+          });
+          botoesPadrao.push(solicitar);
+        }
+        mostrarBotoesPadrao();
       } catch (erro) {
         carregando.textContent = erro.message || 'Não foi possível verificar as permissões.';
       }
@@ -571,25 +628,41 @@
     });
   }
 
-  async function _definirBloqueioIgnorado(id, ignorado) {
+  async function _definirPreferenciaBloqueio(id, preferencia) {
     const bloqueio = _bloqueios.find((item) => String(item.id) === String(id));
-    if (!bloqueio || !window.BloqueiosDB?.definirIgnorado) return false;
+    if (!bloqueio || !window.BloqueiosDB?.definirPreferencia) return false;
+    const valor = ['ignorado', 'ativado'].includes(preferencia) ? preferencia : 'padrao';
     try {
-      await window.BloqueiosDB.definirIgnorado(bloqueio.id, Boolean(ignorado));
+      await window.BloqueiosDB.definirPreferencia(bloqueio.id, valor);
       _salvarBloqueios(_bloqueios.map((item) => String(item.id) === String(bloqueio.id)
-        ? { ...item, properties: { ...item.properties, ignorado_pelo_usuario: Boolean(ignorado) } }
+        ? { ...item, properties: {
+          ...item.properties,
+          ignorado_pelo_usuario: valor === 'ignorado',
+          ativado_pelo_usuario: valor === 'ativado',
+        } }
         : item));
       _desenharBloqueios();
-      _emitBloqueiosChanged({ acao: ignorado ? 'ignorar' : 'reativar', bloqueioId: bloqueio.id });
-      _exibirToast(ignorado
-        ? 'Bloqueio ignorado somente nas suas rotas.'
-        : 'Bloqueio reativado nas suas rotas.');
+      _emitBloqueiosChanged({ acao: `preferencia-${valor}`, bloqueioId: bloqueio.id });
+      const mensagens = {
+        ignorado: 'Bloqueio ignorado somente nas suas rotas.',
+        ativado: 'Bloqueio ativado somente nas suas rotas.',
+        padrao: 'Regra da categoria restaurada para este bloqueio.',
+      };
+      _exibirToast(mensagens[valor]);
       return true;
     } catch (erro) {
       console.warn('Não foi possível alterar a preferência do bloqueio:', erro);
       _exibirToast(erro.message || 'Não foi possível atualizar o bloqueio.');
       return false;
     }
+  }
+
+  function _definirBloqueioIgnorado(id, ignorado) {
+    return _definirPreferenciaBloqueio(id, ignorado ? 'ignorado' : 'padrao');
+  }
+
+  function _definirBloqueioAtivado(id, ativado) {
+    return _definirPreferenciaBloqueio(id, ativado ? 'ativado' : 'padrao');
   }
 
   // Inicia uma sessão única de desenho, com prévia e desfazer de pontos.
@@ -677,6 +750,7 @@
 
   window.TruckwayRemoverBloqueio = (idOuIndice) => _removerBloqueio(idOuIndice);
   window.TruckwayDefinirBloqueioIgnorado = (id, ignorado) => _definirBloqueioIgnorado(id, ignorado);
+  window.TruckwayDefinirBloqueioAtivado = (id, ativado) => _definirBloqueioAtivado(id, ativado);
   window.TruckwayObterBloqueios = () => [..._bloqueios];
   window.TruckwayStartDrawBloqueio = () => _startDrawBloqueio();
   window.TruckwayCriarPopupBloqueio = (bloqueio, ehArea, opcoes) => _criarPopupBloqueio(bloqueio, ehArea, opcoes);
@@ -1015,7 +1089,9 @@
       const categoria = window.TruckwayVeiculos?.rotulo?.(bloqueio.properties?.veiculo_categoria) || 'Não informado';
       const estado = bloqueio.properties?.ignorado_pelo_usuario
         ? ' · ignorado por você'
-        : (window.TruckwayVeiculos?.afetaCategoria?.(bloqueio) === false ? ' · não afeta seu veículo' : '');
+        : (bloqueio.properties?.ativado_pelo_usuario
+          ? ' · ativado por você'
+          : (window.TruckwayVeiculos?.afetaNaturalmente?.(bloqueio) === false ? ' · liberado para seu veículo' : ''));
       texto.textContent = `${_rotuloCausa(bloqueio.properties?.causa)} · ${categoria} · @${bloqueio.properties?.autor_usuario || 'desconhecido'}${estado}`;
       const acoes = document.createElement('span'); acoes.className = 'painel-bloqueios__acoes';
       const ver = document.createElement('button');
@@ -1037,6 +1113,7 @@
           {
             onRemover: (bloqueioId) => _removerBloqueio(bloqueioId),
             onIgnorar: (bloqueioId, valor) => _definirBloqueioIgnorado(bloqueioId, valor),
+            onAtivar: (bloqueioId, valor) => _definirBloqueioAtivado(bloqueioId, valor),
             onFechar: () => _mapa?.closePopup(),
           },
         )).openOn(_mapa);
@@ -1249,6 +1326,7 @@
         // A rota descartada pode permanecer no estado para diagnóstico, mas
         // o motorista vê somente a alternativa final validada.
         const camadaDaRota = L.geoJSON(estado.rotaGeoJSON, {
+          pane: PANE_ROTA,
           style: { color: '#0c61eb', weight: 6, opacity: 0.98, lineCap: 'round', lineJoin: 'round' },
         }).addTo(_camadaRotaExterna);
         if (estado.origemCoords) _criarMarcadorRota('origem', [estado.origemCoords.lat, estado.origemCoords.lon]).addTo(_camadaRotaExterna);

@@ -210,6 +210,8 @@
 .popup-bloqueio__solicitar,
 .popup-bloqueio__ignorar,
 .popup-bloqueio__reativar,
+.popup-bloqueio__ativar,
+.popup-bloqueio__liberar,
 .popup-bloqueio__form-remocao button {
   border: 0; border-radius: 7px; padding: 7px 10px; background: #0c61eb; color: #fff;
   font: inherit; font-weight: 700; cursor: pointer;
@@ -219,6 +221,10 @@
 .popup-bloqueio__ignorar:hover { background: #475569; }
 .popup-bloqueio__reativar { background: #15803d; }
 .popup-bloqueio__reativar:hover { background: #166534; }
+.popup-bloqueio__ativar { background: #b45309; }
+.popup-bloqueio__ativar:hover { background: #92400e; }
+.popup-bloqueio__liberar { background: #0369a1; }
+.popup-bloqueio__liberar:hover { background: #075985; }
 .popup-bloqueio__acoes button:disabled { opacity: .55; cursor: wait; }
 .popup-bloqueio__form-remocao { display: grid; gap: 7px; }
 .popup-bloqueio__form-remocao label { display: grid; gap: 5px; color: #334155; font-size: 12px; font-weight: 700; }

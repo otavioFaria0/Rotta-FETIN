@@ -79,8 +79,7 @@
     return normalizar(categoria, 'nao_informado');
   }
 
-  function afetaCategoria(bloqueio, categoria = categoriaAtual) {
-    if (bloqueio?.properties?.ignorado_pelo_usuario) return false;
+  function afetaNaturalmente(bloqueio, categoria = categoriaAtual) {
     const categoriaBloqueio = categoriaDoBloqueio(bloqueio);
     if (categoriaBloqueio === 'nao_informado') return true;
     const causa = String(bloqueio?.properties?.causa || 'outro').trim().toLowerCase();
@@ -102,6 +101,12 @@
     return Number(veiculoAtual[metrica]) >= Number(veiculoDoBloqueio[metrica]);
   }
 
+  function afetaCategoria(bloqueio, categoria = categoriaAtual) {
+    if (bloqueio?.properties?.ignorado_pelo_usuario) return false;
+    if (bloqueio?.properties?.ativado_pelo_usuario) return true;
+    return afetaNaturalmente(bloqueio, categoria);
+  }
+
   window.TruckwayVeiculos = Object.freeze({
     catalogo: CATALOGO,
     normalizar,
@@ -111,6 +116,7 @@
     definir,
     carregarDaConta,
     categoriaDoBloqueio,
+    afetaNaturalmente,
     afetaCategoria,
   });
 })();
