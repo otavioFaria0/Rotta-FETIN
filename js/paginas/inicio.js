@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 function _obterPrimeiroNomeDoPerfil(nome) {
   return String(nome || "").trim().split(/\s+/).filter(Boolean)[0] || "Motorista";
 }
@@ -223,16 +223,16 @@ function iniciarInicio() {
 
   const hora = new Date().getHours();
   const periodo = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
-<<<<<<< HEAD
+
   const el = document.getElementById("inicio-saudacao");
   if (el) {
     el.textContent = `${periodo}, Motorista`;
     void _atualizarSaudacaoComPerfil(periodo, el);
   }
-=======
+
   const saudacao = document.getElementById("inicio-saudacao");
   if (saudacao) saudacao.textContent = `${periodo}, Motorista`;
->>>>>>> fe3d631d7e843509a4e052de42bf9c48742ad845
+
   let contexto = document.getElementById("inicio-periodo");
   if (!contexto) {
     const subtitulo = document.querySelector(".inicio__subtitulo");
