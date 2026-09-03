@@ -1,9 +1,32 @@
+function _obterPrimeiroNomeDoPerfil(nome) {
+  return String(nome || "").trim().split(/\s+/).filter(Boolean)[0] || "Motorista";
+}
+
+async function _atualizarSaudacaoComPerfil(periodo, elemento) {
+  try {
+    const auth = window.TruckwayAuth;
+    let usuario = auth?.obterUsuarioAtual?.() || null;
+    if (!usuario && typeof auth?.carregarUsuarioAtual === "function") {
+      usuario = await auth.carregarUsuarioAtual();
+    }
+
+    // A página pode ter mudado enquanto o perfil era carregado do Supabase.
+    if (document.getElementById("inicio-saudacao") !== elemento) return;
+    elemento.textContent = `${periodo}, ${_obterPrimeiroNomeDoPerfil(usuario?.nome)}`;
+  } catch (erro) {
+    console.warn("Não foi possível personalizar a saudação:", erro);
+  }
+}
+
 function iniciarInicio() {
   // ── Saudação por horário ──
   const hora = new Date().getHours();
   const periodo = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
   const el = document.getElementById("inicio-saudacao");
-  if (el) el.textContent = `${periodo}, Motorista`;
+  if (el) {
+    el.textContent = `${periodo}, Motorista`;
+    void _atualizarSaudacaoComPerfil(periodo, el);
+  }
   let contexto = document.getElementById("inicio-periodo");
   if (!contexto) {
     const subtitulo = document.querySelector(".inicio__subtitulo");
