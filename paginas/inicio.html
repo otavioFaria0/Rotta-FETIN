@@ -73,17 +73,37 @@
     </div>
   </div>
 
-  <!-- ── Postos em destaque ── -->
+  <!-- ── Paradas ordenadas pela localização ── -->
   <div class="inicio__secao">
-    <h2 class="inicio__secao-titulo">Postos bem avaliados</h2>
-    <div class="inicio__postos" id="inicio-postos">
-      <!-- Preenchido pelo JS abaixo -->
+    <div class="inicio__secao-cabecalho"><div><h2 class="inicio__secao-titulo">Mais perto de você</h2><p class="inicio__secao-status" id="inicio-localizacao-status">Calculando distâncias…</p></div><button type="button" class="inicio__secao-link" data-inicio-abrir="apoio">Ver todos</button></div>
+    <div class="inicio__carrossel">
+      <button class="inicio__carrossel-seta inicio__carrossel-seta--anterior" type="button" data-carrossel-direcao="-1" aria-label="Ver paradas anteriores">‹</button>
+      <div class="inicio__postos" id="inicio-proximos"></div>
+      <button class="inicio__carrossel-seta inicio__carrossel-seta--proxima" type="button" data-carrossel-direcao="1" aria-label="Ver próximas paradas">›</button>
+    </div>
+  </div>
+
+  <div class="inicio__secao">
+    <div class="inicio__secao-cabecalho"><div><h2 class="inicio__secao-titulo">Restaurantes bem avaliados</h2><p class="inicio__secao-status">Boas opções para comer no caminho</p></div><button type="button" class="inicio__secao-link" data-inicio-tipo="restaurante">Ver restaurantes</button></div>
+    <div class="inicio__carrossel">
+      <button class="inicio__carrossel-seta inicio__carrossel-seta--anterior" type="button" data-carrossel-direcao="-1" aria-label="Ver restaurantes anteriores">‹</button>
+      <div class="inicio__postos" id="inicio-restaurantes"></div>
+      <button class="inicio__carrossel-seta inicio__carrossel-seta--proxima" type="button" data-carrossel-direcao="1" aria-label="Ver próximos restaurantes">›</button>
+    </div>
+  </div>
+
+  <div class="inicio__secao">
+    <div class="inicio__secao-cabecalho"><div><h2 class="inicio__secao-titulo">Pousadas para descansar</h2><p class="inicio__secao-status">Hospedagem próxima às principais rodovias</p></div><button type="button" class="inicio__secao-link" data-inicio-tipo="pousada">Ver pousadas</button></div>
+    <div class="inicio__carrossel">
+      <button class="inicio__carrossel-seta inicio__carrossel-seta--anterior" type="button" data-carrossel-direcao="-1" aria-label="Ver pousadas anteriores">‹</button>
+      <div class="inicio__postos" id="inicio-pousadas"></div>
+      <button class="inicio__carrossel-seta inicio__carrossel-seta--proxima" type="button" data-carrossel-direcao="1" aria-label="Ver próximas pousadas">›</button>
     </div>
   </div>
 
   <!-- ── Balanças ── -->
   <div class="inicio__secao">
-    <h2 class="inicio__secao-titulo">Balanças na rota</h2>
+    <div class="inicio__secao-cabecalho"><div><h2 class="inicio__secao-titulo">Balanças próximas</h2><p class="inicio__secao-status">Ordenadas pela sua localização quando disponível</p></div></div>
     <div class="inicio__balancas" id="inicio-balancas">
       <!-- Preenchido pelo JS abaixo -->
     </div>

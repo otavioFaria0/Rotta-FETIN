@@ -1,127 +1,58 @@
-<!--
-  avaliacoes.html - Fragmento carregado pelo roteador dentro de #conteudo.
-  As avaliacoes sao salvas no navegador pelo js/paginas/avaliacoes.js.
--->
-
 <section class="avaliacoes" aria-labelledby="avaliacoes-titulo">
   <header class="avaliacoes__hero">
     <div>
-      <p class="avaliacoes__etiqueta">Comunidade Truckway</p>
-      <h1 id="avaliacoes-titulo">Avaliacoes da estrada</h1>
-      <p>
-        Registre experiencias em postos, balancas, restaurantes e trechos da
-        viagem para ajudar outros motoristas.
-      </p>
+      <p class="avaliacoes__etiqueta">Experiências de quem está na estrada</p>
+      <h1 id="avaliacoes-titulo">Avaliações da comunidade</h1>
+      <p>Escolha um local cadastrado, dê sua nota e conte o que realmente importa para a próxima parada.</p>
     </div>
-
-    <div class="avaliacoes__resumo" aria-label="Resumo das avaliacoes">
-      <div>
-        <strong id="avaliacoes-total">0</strong>
-        <span>avaliacoes</span>
-      </div>
-      <div>
-        <strong id="avaliacoes-media">0.0</strong>
-        <span>media</span>
-      </div>
+    <div class="avaliacoes__resumo" aria-label="Resumo das avaliações">
+      <div><strong id="avaliacoes-total">0</strong><span>avaliações</span></div>
+      <div><strong id="avaliacoes-media">0,0</strong><span>média geral</span></div>
     </div>
   </header>
 
   <div class="avaliacoes__layout">
-    <section class="avaliacoes__painel" aria-labelledby="nova-avaliacao-titulo">
-      <h2 id="nova-avaliacao-titulo">Criar avaliacao</h2>
-
+    <section class="avaliacoes__painel avaliacoes__painel--form" aria-labelledby="nova-avaliacao-titulo">
+      <div class="avaliacoes__painel-topo"><div><p class="avaliacoes__microtitulo">Leva menos de um minuto</p><h2 id="nova-avaliacao-titulo">Avaliar um local</h2></div></div>
       <form id="avaliacao-form" class="avaliacao-form">
         <label class="avaliacao-campo">
-          <span>Local avaliado</span>
-          <input
-            id="avaliacao-local"
-            name="local"
-            type="text"
-            maxlength="80"
-            placeholder="Ex: Posto Modelo - BR-381 km 47"
-            required
-          />
+          <span>Qual local você visitou?</span>
+          <select id="avaliacao-ponto" name="ponto" required><option value="">Selecione um posto, restaurante, pousada ou balança</option></select>
         </label>
-
-        <div class="avaliacao-form__linha">
-          <label class="avaliacao-campo">
-            <span>Tipo</span>
-            <select id="avaliacao-tipo" name="tipo" required>
-              <option value="Posto">Posto</option>
-              <option value="Balanca">Balanca</option>
-              <option value="Restaurante">Restaurante</option>
-              <option value="Rodovia">Rodovia</option>
-              <option value="Outro">Outro</option>
-            </select>
-          </label>
-
-          <label class="avaliacao-campo">
-            <span>Rodovia</span>
-            <input
-              id="avaliacao-rodovia"
-              name="rodovia"
-              type="text"
-              maxlength="24"
-              placeholder="BR-381"
-            />
-          </label>
-        </div>
-
-        <div class="avaliacao-campo">
-          <span>Nota</span>
-          <div class="avaliacao-notas" role="radiogroup" aria-label="Nota da avaliacao">
-            <button class="avaliacao-nota" type="button" data-nota="1" aria-pressed="false">1</button>
-            <button class="avaliacao-nota" type="button" data-nota="2" aria-pressed="false">2</button>
-            <button class="avaliacao-nota" type="button" data-nota="3" aria-pressed="false">3</button>
-            <button class="avaliacao-nota" type="button" data-nota="4" aria-pressed="false">4</button>
-            <button class="avaliacao-nota avaliacao-nota--ativa" type="button" data-nota="5" aria-pressed="true">5</button>
+        <div id="avaliacao-local-resumo" class="avaliacao-local-resumo" hidden></div>
+        <fieldset class="avaliacao-campo avaliacao-campo--nota">
+          <legend>Sua nota</legend>
+          <div class="avaliacao-notas" role="radiogroup" aria-label="Nota da avaliação">
+            <button class="avaliacao-nota" type="button" data-nota="1" aria-label="1 estrela" aria-pressed="false">★</button>
+            <button class="avaliacao-nota" type="button" data-nota="2" aria-label="2 estrelas" aria-pressed="false">★</button>
+            <button class="avaliacao-nota" type="button" data-nota="3" aria-label="3 estrelas" aria-pressed="false">★</button>
+            <button class="avaliacao-nota" type="button" data-nota="4" aria-label="4 estrelas" aria-pressed="false">★</button>
+            <button class="avaliacao-nota" type="button" data-nota="5" aria-label="5 estrelas" aria-pressed="false">★</button>
           </div>
-          <input id="avaliacao-nota" name="nota" type="hidden" value="5" />
-        </div>
-
+          <span id="avaliacao-nota-texto" class="avaliacao-nota-texto">Toque para dar uma nota</span>
+          <input id="avaliacao-nota" name="nota" type="hidden" value="0">
+        </fieldset>
         <label class="avaliacao-campo">
-          <span>Comentario</span>
-          <textarea
-            id="avaliacao-comentario"
-            name="comentario"
-            rows="4"
-            maxlength="260"
-            placeholder="Conte o que encontrou no local..."
-            required
-          ></textarea>
+          <span>Como foi a parada?</span>
+          <textarea id="avaliacao-comentario" name="comentario" rows="4" minlength="10" maxlength="400" placeholder="Comente sobre acesso, atendimento, limpeza, segurança, vagas ou estrutura." required></textarea>
+          <small><span id="avaliacao-caracteres">0</span>/400 caracteres</small>
         </label>
-
-        <label class="avaliacao-campo">
-          <span>Nome do motorista</span>
-          <input
-            id="avaliacao-motorista"
-            name="motorista"
-            type="text"
-            maxlength="40"
-            placeholder="Opcional"
-          />
-        </label>
-
-        <div class="avaliacao-form__acoes">
-          <button class="avaliacao-btn avaliacao-btn--primario" type="submit">
-            Salvar avaliacao
-          </button>
-          <button class="avaliacao-btn" type="reset">Limpar</button>
-        </div>
-
+        <p id="avaliacao-identidade" class="avaliacao-identidade">Verificando sua conta…</p>
+        <button class="avaliacao-btn avaliacao-btn--primario" type="submit">Publicar avaliação</button>
         <p id="avaliacao-feedback" class="avaliacao-feedback" aria-live="polite"></p>
       </form>
     </section>
 
     <section class="avaliacoes__painel" aria-labelledby="lista-avaliacoes-titulo">
       <div class="avaliacoes__topo-lista">
-        <div>
-          <h2 id="lista-avaliacoes-titulo">Avaliacoes salvas</h2>
-          <p>Ficam guardadas neste navegador usando localStorage.</p>
+        <div><p class="avaliacoes__microtitulo">Relatos recentes</p><h2 id="lista-avaliacoes-titulo">O que os motoristas dizem</h2></div>
+        <div class="avaliacoes__filtros">
+          <label><span class="visually-hidden">Filtrar avaliações por tipo</span><select id="avaliacoes-filtro-tipo"><option value="">Todos os tipos</option><option value="posto">Postos</option><option value="restaurante">Restaurantes</option><option value="pousada">Pousadas</option><option value="balanca">Balanças</option></select></label>
+          <label><span class="visually-hidden">Ordenar avaliações</span><select id="avaliacoes-ordem"><option value="recentes">Mais recentes</option><option value="nota">Melhores notas</option></select></label>
         </div>
       </div>
-
-      <div id="avaliacoes-lista" class="avaliacoes__lista"></div>
+      <p id="avaliacoes-origem" class="avaliacoes__origem">Avaliações da comunidade e exemplos identificados.</p>
+      <div id="avaliacoes-lista" class="avaliacoes__lista" aria-live="polite"></div>
     </section>
   </div>
 </section>

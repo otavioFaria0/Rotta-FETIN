@@ -272,11 +272,45 @@
 ───────────────────────────────────────── */
 .inicio__postos {
   display: flex;
-  flex-direction: column;
   gap: 0.65rem;
+  overflow-x: auto;
+  padding: .15rem .05rem .35rem;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
+.inicio__postos::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.inicio__carrossel { position: relative; min-width: 0; }
+.inicio__carrossel-seta {
+  position: absolute;
+  top: 50%;
+  z-index: 4;
+  width: 36px;
+  height: 48px;
+  border: 1px solid rgba(255, 255, 255, .55);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, .58);
+  color: #fff;
+  box-shadow: 0 5px 16px rgba(15, 23, 42, .18);
+  font: 300 2rem/1 Arial, sans-serif;
+  cursor: pointer;
+  opacity: .7;
+  transform: translateY(-50%);
+  backdrop-filter: blur(4px);
+  transition: opacity .15s ease, background .15s ease, transform .15s ease;
+}
+.inicio__carrossel-seta:hover { opacity: .96; background: rgba(15, 23, 42, .78); }
+.inicio__carrossel-seta:active { transform: translateY(-50%) scale(.94); }
+.inicio__carrossel-seta:focus-visible { outline: 3px solid rgba(12, 97, 235, .42); outline-offset: 2px; }
+.inicio__carrossel-seta--anterior { left: 6px; }
+.inicio__carrossel-seta--proxima { right: 6px; }
+.inicio__carrossel-seta[hidden] { display: none; }
+
 .posto-card {
+  flex: 0 0 min(300px, 84vw);
+  scroll-snap-align: start;
   background: #fff;
   border: 1px solid var(--cor-borda);
   border-radius: 16px;
@@ -301,6 +335,13 @@
   justify-content: space-between;
   gap: 0.5rem;
 }
+
+.posto-card__titulo { display:flex; flex-direction:column; align-items:flex-start; gap:.28rem; min-width:0; }
+.posto-card__tipo { padding:.18rem .42rem; border-radius:5px; background:#e2e8f0; color:#475569; font-size:.64rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+.posto-card__tipo--posto { background:#ffedd5; color:#9a3412; }
+.posto-card__tipo--restaurante { background:#dcfce7; color:#166534; }
+.posto-card__tipo--pousada { background:#f3e8ff; color:#7e22ce; }
+.posto-card__distancia { flex:0 0 auto; padding:.28rem .45rem; border-radius:7px; background:#eff6ff; color:#1d4ed8; font-size:.74rem; font-weight:800; }
 
 .posto-card__nome {
   font-family: 'Barlow', sans-serif;
@@ -336,6 +377,15 @@
   font-weight: 600;
 }
 
+.posto-card__rodape { display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
+.posto-card__rodovia { color:var(--cor-texto-secundario); font-size:.72rem; font-weight:700; }
+.posto-card__acoes { display:flex; gap:.45rem; padding-top:.2rem; }
+.posto-card__acoes button { flex:1; min-height:36px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#334155; font-size:.75rem; font-weight:700; }
+.posto-card__acoes button:last-child { border-color:#0c61eb; background:#0c61eb; color:#fff; }
+.inicio__secao-cabecalho { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; }
+.inicio__secao-status { margin:.25rem 0 0 2px; color:var(--cor-texto-secundario); font-size:.78rem; line-height:1.35; }
+.inicio__secao-link { flex:0 0 auto; padding:.35rem 0; border:0; background:transparent; color:var(--cor-primaria); font-size:.78rem; font-weight:800; }
+
 
 /* ─────────────────────────────────────────
    BALANÇAS
@@ -353,6 +403,13 @@
 }
 
 .balanca-item {
+  width: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-left: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 0.85rem;
@@ -403,6 +460,51 @@
 
 .balanca-item__status--ativa  { color: #16a34a; }
 .balanca-item__status--inativa { color: #9ca3af; }
+.balanca-item__status--variavel { color: #b45309; }
+
+.balanca-item__acoes { display: flex; flex: 0 0 auto; align-items: center; gap: .4rem; }
+.balanca-item__acoes button {
+  min-height: 34px;
+  padding: .4rem .65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font-size: .7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.balanca-item__acoes .balanca-item__confirmar { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+
+.balanca-confirmacao {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(2, 6, 23, .58);
+  backdrop-filter: blur(4px);
+}
+.balanca-confirmacao__painel {
+  width: min(100%, 440px);
+  padding: 1.25rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: 18px;
+  background: #fff;
+  color: var(--cor-texto-escuro);
+  box-shadow: 0 24px 70px rgba(2, 6, 23, .3);
+}
+.balanca-confirmacao__cabecalho { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.balanca-confirmacao__cabecalho h2 { margin: 0; font-size: 1.05rem; }
+.balanca-confirmacao__fechar { border: 0; background: transparent; color: #64748b; font-size: 1.35rem; cursor: pointer; }
+.balanca-confirmacao__painel p { margin: .55rem 0 0; color: var(--cor-texto-secundario); font-size: .82rem; line-height: 1.45; }
+.balanca-confirmacao__opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin-top: 1rem; }
+.balanca-confirmacao__opcoes button { min-height: 46px; border: 0; border-radius: 10px; color: #fff; font-weight: 800; cursor: pointer; }
+.balanca-confirmacao__opcoes button:first-child { background: #15803d; }
+.balanca-confirmacao__opcoes button:last-child { background: #b91c1c; }
+.balanca-confirmacao__feedback { min-height: 1.15rem; color: #b91c1c !important; font-weight: 700; }
+.balanca-confirmacao__feedback a { color: #1d4ed8; }
 
 
 /* ─────────────────────────────────────────
@@ -463,6 +565,12 @@
 .dark-mode .acao-card:not(.acao-card--primario):not(.acao-card--secundario):hover,
 .dark-mode .balanca-item:hover { background: #202d43; }
 .dark-mode .posto-card { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.dark-mode .posto-card__acoes button { border-color:#475569; background:#0f172a; color:#e2e8f0; }
+.dark-mode .posto-card__acoes button:last-child { border-color:#2563eb; background:#2563eb; color:#fff; }
+.dark-mode .posto-card__distancia { background:#172554; color:#bfdbfe; }
+.dark-mode .balanca-item__acoes button { border-color:#475569; background:#0f172a; color:#e2e8f0; }
+.dark-mode .balanca-item__acoes .balanca-item__confirmar { border-color:#1d4ed8; background:#172554; color:#bfdbfe; }
+.dark-mode .balanca-confirmacao__painel { background:#172033; }
 
 /* Painel de jornada: responsivo e com identidade própria em cada tema. */
 .inicio__hero {
@@ -548,6 +656,15 @@
   .inicio__hero-conteudo { padding-top:3.2rem; }
   .inicio__hero-icone { top:.85rem; right:.85rem; border-radius:18px; }
   .inicio__hero-status { margin-top:.75rem; }
+}
+
+@media (max-width: 600px) {
+  .inicio__secao-cabecalho { align-items: flex-start; }
+  .inicio__secao-link { padding-top: .15rem; }
+  .balanca-item { align-items: flex-start; flex-wrap: wrap; }
+  .balanca-item__info { min-width: calc(100% - 2.5rem); }
+  .balanca-item__status { margin-left: 2.25rem; }
+  .balanca-item__acoes { margin-left: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .inicio__hero-linha,.inicio__hero-icone { animation:none; }

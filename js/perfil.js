@@ -7,7 +7,8 @@ const sair = document.getElementById("perfilSair");
 const campos = {
   nome: document.getElementById("nome"), usuario: document.getElementById("usuario"), email: document.getElementById("email"),
   telefone: document.getElementById("telefone"), empresa: document.getElementById("empresa"), cnh: document.getElementById("cnh"),
-  caminhao: document.getElementById("caminhao"), bio: document.getElementById("bio"), senha: document.getElementById("senha"),
+  caminhao: document.getElementById("caminhao"), veiculoCategoria: document.getElementById("veiculoCategoria"),
+  bio: document.getElementById("bio"), senha: document.getElementById("senha"),
 };
 
 let usuarioAtual = null;
@@ -55,11 +56,15 @@ form?.addEventListener("submit", async (evento) => {
   feedback.textContent = ""; feedback.classList.remove("perfil-feedback--erro");
   const resultado = await window.TruckwayAuth.atualizarUsuario(usuarioAtual.id, {
     nome: campos.nome.value, usuario: campos.usuario.value, email: campos.email.value, telefone: campos.telefone.value,
-    empresa: campos.empresa.value, cnh: campos.cnh.value, caminhao: campos.caminhao.value, bio: campos.bio.value,
+    empresa: campos.empresa.value, cnh: campos.cnh.value, caminhao: campos.caminhao.value,
+    veiculoCategoria: campos.veiculoCategoria.value, bio: campos.bio.value,
     senha: campos.senha.value, foto: fotoAtual,
   });
   if (!resultado.ok) { feedback.textContent = resultado.mensagem; feedback.classList.add("perfil-feedback--erro"); return; }
-  campos.senha.value = ""; feedback.textContent = "Perfil atualizado com sucesso."; preencherPerfil(resultado.usuario);
+  campos.senha.value = "";
+  window.TruckwayVeiculos?.definir?.(resultado.usuario.veiculoCategoria, { persistirConta: false });
+  feedback.textContent = "Perfil atualizado com sucesso.";
+  preencherPerfil(resultado.usuario);
 });
 
 sair?.addEventListener("click", async () => { await window.TruckwayAuth.sair(); window.location.href = "login.html"; });

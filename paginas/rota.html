@@ -74,44 +74,42 @@
 
       <!-- Veículo e restrições enviadas ao roteador -->
       <button id="btn-veiculos-expandir" class="veiculo-seletor__cabecalho" type="button" aria-expanded="false" aria-controls="veiculo-opcoes">
-        <span><strong>Veículo</strong><small id="veiculo-restricoes">TOCO · PBT 16 t · 4,4 m</small></span><b aria-hidden="true">⌄</b>
+        <span><strong>Veículo</strong><small id="veiculo-restricoes">Toco · PBT 16 t · 4,4 m</small></span><b aria-hidden="true">⌄</b>
       </button>
       <div id="veiculo-opcoes" class="veiculo-opcoes" hidden>
+      <p class="veiculo-opcoes__ajuda">Bloqueios dimensionais relatados por veículos maiores não forçam o desvio dos menores. Acidentes, obras e outros fechamentos continuam valendo para todos.</p>
       <div class="veiculo-chips" role="radiogroup" aria-label="Tipo de veículo">
-        <button class="veiculo-chip veiculo-chip--ativo" type="button" data-veiculo="toco"
-          data-peso="16" data-altura="4.4" data-largura="2.6" data-comprimento="14.0">
+        <button class="veiculo-chip" type="button" data-veiculo="caminhao_3_4">
+          <span class="veiculo-chip__nome">Caminhão leve (3/4)</span>
+          <span class="veiculo-chip__sub">2 eixos · PBT ref. 8 t</span>
+        </button>
+        <button class="veiculo-chip veiculo-chip--ativo" type="button" data-veiculo="toco_2e">
           <span class="veiculo-chip__nome">Toco</span>
-          <span class="veiculo-chip__sub">PBT 16 t · 14 m</span>
+          <span class="veiculo-chip__sub">2 eixos · PBT 16 t</span>
         </button>
-        <button class="veiculo-chip" type="button" data-veiculo="truck"
-          data-peso="23" data-altura="4.4" data-largura="2.6" data-comprimento="14.0">
-          <span class="veiculo-chip__nome">Truck</span>
-          <span class="veiculo-chip__sub">PBT 23 t · 14 m</span>
+        <button class="veiculo-chip" type="button" data-veiculo="trucado_3e">
+          <span class="veiculo-chip__nome">Trucado</span>
+          <span class="veiculo-chip__sub">3 eixos · PBT 23 t</span>
         </button>
-        <button class="veiculo-chip" type="button" data-veiculo="carreta"
-          data-peso="41.5" data-altura="4.4" data-largura="2.6" data-comprimento="18.6">
-          <span class="veiculo-chip__nome">Carreta</span>
-          <span class="veiculo-chip__sub">PBT 41,5 t · 18,6 m</span>
+        <button class="veiculo-chip" type="button" data-veiculo="carreta_4e">
+          <span class="veiculo-chip__nome">Carreta 4 eixos</span>
+          <span class="veiculo-chip__sub">2S2 · PBTC ref. 36 t</span>
         </button>
-        <button class="veiculo-chip" type="button" data-veiculo="bitrem"
-          data-peso="57" data-altura="4.4" data-largura="2.6" data-comprimento="19.8">
-          <span class="veiculo-chip__nome">Bitrem</span>
-          <span class="veiculo-chip__sub">PBT 57 t · 19,8 m</span>
+        <button class="veiculo-chip" type="button" data-veiculo="carreta_5e">
+          <span class="veiculo-chip__nome">Carreta 5 eixos</span>
+          <span class="veiculo-chip__sub">2S3 · PBTC 41,5 t</span>
         </button>
-        <button class="veiculo-chip" type="button" data-veiculo="rodotrem"
-          data-peso="74" data-altura="4.4" data-largura="2.6" data-comprimento="25.0">
-          <span class="veiculo-chip__nome">Rodotrem</span>
-          <span class="veiculo-chip__sub">PBT 74 t · 25 m</span>
+        <button class="veiculo-chip" type="button" data-veiculo="carreta_6e">
+          <span class="veiculo-chip__nome">Carreta 6 eixos</span>
+          <span class="veiculo-chip__sub">3S3 · PBTC 48,5 t</span>
         </button>
-        <button class="veiculo-chip" type="button" data-veiculo="vuc"
-          data-peso="6" data-altura="3.8" data-largura="2.2" data-comprimento="7.0">
-          <span class="veiculo-chip__nome">VUC</span>
-          <span class="veiculo-chip__sub">PBT 6 t · 7 m</span>
+        <button class="veiculo-chip" type="button" data-veiculo="bitrem_7e">
+          <span class="veiculo-chip__nome">Bitrem 7 eixos</span>
+          <span class="veiculo-chip__sub">PBTC 57 t · até 19,8 m</span>
         </button>
-        <button class="veiculo-chip" type="button" data-veiculo="mini"
-          data-peso="5" data-altura="3.2" data-largura="2.1" data-comprimento="6.0">
-          <span class="veiculo-chip__nome">Mini</span>
-          <span class="veiculo-chip__sub">PBT 5 t · 6 m</span>
+        <button class="veiculo-chip" type="button" data-veiculo="rodotrem_9e">
+          <span class="veiculo-chip__nome">Rodotrem 9 eixos</span>
+          <span class="veiculo-chip__sub">PBTC ref. 74 t · AET</span>
         </button>
       </div>
       </div>

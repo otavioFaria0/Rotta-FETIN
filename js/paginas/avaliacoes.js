@@ -1,272 +1,263 @@
 (function () {
   const CHAVE_STORAGE = "truckway_avaliacoes";
-  const CHAVE_EXEMPLOS = "truckway_avaliacoes_exemplos_adicionados";
+  const rotulosTipo = { posto: "Posto", restaurante: "Restaurante", pousada: "Pousada", balanca: "Balança" };
+  const textosNota = ["", "Muito ruim", "Ruim", "Regular", "Bom", "Excelente"];
 
-  function criarAvaliacoesIniciais() {
-    if (typeof Dados === "undefined" || !Array.isArray(Dados.pontosDeApoio)) {
-      return [];
-    }
-
-    const comentarios = [
-      "Local bem avaliado pela comunidade, com boa estrutura para parada durante a viagem.",
-      "Ponto de apoio util para motoristas que precisam abastecer, descansar ou revisar a rota.",
-      "Referencia cadastrada no Truckway para ajudar no planejamento de viagens mais seguras.",
-      "Estrutura indicada para quem procura servicos basicos e uma parada mais tranquila.",
-      "Avaliacao inicial criada a partir dos dados simulados do MVP.",
-      "Local incluido como exemplo para demonstrar a area de avaliacoes do projeto.",
-    ];
-
-    return [...Dados.pontosDeApoio]
-      .sort((a, b) => Number(b.avaliacao || 0) - Number(a.avaliacao || 0))
-      .map((ponto, indice) => ({
-        id: `exemplo-${ponto.id}`,
-        local: ponto.nome,
-        tipo: "Posto",
-        rodovia: ponto.rodovia || "",
-        nota: Math.max(1, Math.min(5, Math.round(Number(ponto.avaliacao) || 5))),
-        comentario: comentarios[indice % comentarios.length],
-        motorista: "Equipe Truckway",
-        criadoEm: new Date(2026, 4, 27 - indice).toISOString(),
-      }));
-  }
-
-  function adicionarExemplosUmaVez(avaliacoes) {
-    try {
-      if (localStorage.getItem(CHAVE_EXEMPLOS)) return avaliacoes;
-
-      const exemplos = criarAvaliacoesIniciais();
-      if (exemplos.length === 0) return avaliacoes;
-
-      const idsExistentes = new Set(avaliacoes.map((avaliacao) => avaliacao.id));
-      const exemplosNovos = exemplos.filter(
-        (avaliacao) => !idsExistentes.has(avaliacao.id)
-      );
-
-      const avaliacoesComExemplos = [...avaliacoes, ...exemplosNovos];
-
-      if (salvarAvaliacoes(avaliacoesComExemplos)) {
-        localStorage.setItem(CHAVE_EXEMPLOS, "true");
-      }
-
-      return avaliacoesComExemplos;
-    } catch (erro) {
-      console.error("Nao foi possivel adicionar avaliacoes de exemplo.", erro);
-      return avaliacoes;
-    }
-  }
-
-  function carregarAvaliacoes() {
-    try {
-      const salvo = localStorage.getItem(CHAVE_STORAGE);
-      const avaliacoes = salvo ? JSON.parse(salvo) : [];
-      const lista = Array.isArray(avaliacoes) ? avaliacoes : [];
-      return adicionarExemplosUmaVez(lista);
-    } catch (erro) {
-      console.error("Nao foi possivel carregar as avaliacoes.", erro);
-      return criarAvaliacoesIniciais();
-    }
-  }
-
-  function salvarAvaliacoes(avaliacoes) {
-    try {
-      localStorage.setItem(CHAVE_STORAGE, JSON.stringify(avaliacoes));
-      return true;
-    } catch (erro) {
-      console.error("Nao foi possivel salvar as avaliacoes.", erro);
-      return false;
-    }
-  }
-
-  function escaparHtml(texto) {
-    return String(texto)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
+  function escaparHtml(valor) {
+    return String(valor ?? "").replace(/[&<>'"]/g, (caractere) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#039;", '"': "&quot;"
+    }[caractere]));
   }
 
   function criarId() {
-    if (window.crypto && typeof window.crypto.randomUUID === "function") {
-      return window.crypto.randomUUID();
-    }
-
-    return `avaliacao-${Date.now()}-${Math.round(Math.random() * 1000)}`;
+    return window.crypto?.randomUUID?.() || `avaliacao-${Date.now()}-${Math.round(Math.random() * 1000)}`;
   }
 
-  function formatarData(dataIso) {
-    const data = new Date(dataIso);
+  function formatarData(valor) {
+    const data = new Date(valor);
     if (Number.isNaN(data.getTime())) return "";
-
-    return new Intl.DateTimeFormat("pt-BR", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    }).format(data);
+    return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(data);
   }
 
-  function iniciarAvaliacoes() {
+  function carregarLocais() {
+    if (typeof Dados === "undefined") return [];
+    const pontos = (Dados.pontosDeApoio || []).map((ponto) => ({ ...ponto }));
+    const balancas = (Dados.balancas || []).map((balanca) => ({ ...balanca, tipo: "balanca", avaliacao: 0 }));
+    return [...pontos, ...balancas];
+  }
+
+  function carregarAvaliacoesLocais() {
+    try {
+      const dados = JSON.parse(localStorage.getItem(CHAVE_STORAGE) || "[]");
+      if (!Array.isArray(dados)) return [];
+      return dados.filter((item) => !String(item.id || "").startsWith("exemplo-")).map((item) => ({
+        ...item,
+        pontoId: item.pontoId || "",
+        tipo: String(item.tipo || "outro").toLocaleLowerCase("pt-BR").replace("balança", "balanca").replace("posto", "posto"),
+        origem: "local",
+        proprio: true,
+      }));
+    } catch (_) { return []; }
+  }
+
+  function salvarAvaliacoesLocais(lista) {
+    try {
+      localStorage.setItem(CHAVE_STORAGE, JSON.stringify(lista));
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function avaliacoesSimuladas(locais) {
+    const porId = new Map(locais.map((local) => [local.id, local]));
+    return (Dados.avaliacoesSimuladas || []).map((avaliacao) => {
+      const local = porId.get(avaliacao.pontoId) || {};
+      return {
+        ...avaliacao,
+        local: local.nome || "Ponto de apoio",
+        tipo: local.tipo || "posto",
+        rodovia: local.rodovia || "",
+        origem: "simulada",
+        proprio: false,
+      };
+    });
+  }
+
+  function abrirNoMapa(local) {
+    try { sessionStorage.setItem("truckway_mapa_ponto", JSON.stringify(local)); } catch (_) { /* storage indisponível */ }
+    window.Roteador?.ir("mapa");
+  }
+
+  async function iniciarAvaliacoes() {
     const form = document.getElementById("avaliacao-form");
-    const lista = document.getElementById("avaliacoes-lista");
-    const totalEl = document.getElementById("avaliacoes-total");
-    const mediaEl = document.getElementById("avaliacoes-media");
-    const feedback = document.getElementById("avaliacao-feedback");
+    const seletorPonto = document.getElementById("avaliacao-ponto");
+    const resumoLocal = document.getElementById("avaliacao-local-resumo");
     const notaInput = document.getElementById("avaliacao-nota");
-    const botoesNota = document.querySelectorAll(".avaliacao-nota");
+    const notaTexto = document.getElementById("avaliacao-nota-texto");
+    const comentario = document.getElementById("avaliacao-comentario");
+    const caracteres = document.getElementById("avaliacao-caracteres");
+    const feedback = document.getElementById("avaliacao-feedback");
+    const identidade = document.getElementById("avaliacao-identidade");
+    const listaEl = document.getElementById("avaliacoes-lista");
+    const filtroTipo = document.getElementById("avaliacoes-filtro-tipo");
+    const ordem = document.getElementById("avaliacoes-ordem");
+    if (!form || !seletorPonto || !listaEl) return;
 
-    if (!form || !lista || !notaInput) return;
+    const locais = carregarLocais();
+    const locaisPorId = new Map(locais.map((local) => [local.id, local]));
+    let locaisSalvas = carregarAvaliacoesLocais();
+    let remotas = [];
+    const simuladas = avaliacoesSimuladas(locais);
+    let usuario = null;
 
-    let avaliacoes = carregarAvaliacoes();
+    const grupos = [
+      ["Postos", "posto"], ["Restaurantes", "restaurante"],
+      ["Pousadas e hotéis", "pousada"], ["Balanças", "balanca"],
+    ];
+    grupos.forEach(([rotulo, tipo]) => {
+      const optgroup = document.createElement("optgroup");
+      optgroup.label = rotulo;
+      locais.filter((local) => local.tipo === tipo).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).forEach((local) => {
+        const opcao = document.createElement("option");
+        opcao.value = local.id;
+        opcao.textContent = `${local.nome} — ${local.rodovia}`;
+        optgroup.appendChild(opcao);
+      });
+      seletorPonto.appendChild(optgroup);
+    });
 
     function selecionarNota(nota) {
-      notaInput.value = String(nota);
-
-      botoesNota.forEach((botao) => {
-        const estaAtivo = botao.dataset.nota === String(nota);
-        botao.classList.toggle("avaliacao-nota--ativa", estaAtivo);
-        botao.setAttribute("aria-pressed", String(estaAtivo));
+      const valor = Math.max(0, Math.min(5, Number(nota) || 0));
+      notaInput.value = String(valor);
+      document.querySelectorAll(".avaliacao-nota").forEach((botao) => {
+        const ativo = Number(botao.dataset.nota) <= valor;
+        botao.classList.toggle("avaliacao-nota--ativa", ativo);
+        botao.setAttribute("aria-pressed", String(Number(botao.dataset.nota) === valor));
       });
+      notaTexto.textContent = valor ? `${valor} de 5 — ${textosNota[valor]}` : "Toque para dar uma nota";
+    }
+
+    function todasAvaliacoes() {
+      return [...remotas, ...locaisSalvas, ...simuladas];
     }
 
     function atualizarResumo() {
-      const total = avaliacoes.length;
-      const media =
-        total === 0
-          ? 0
-          : avaliacoes.reduce((soma, item) => soma + Number(item.nota || 0), 0) /
-            total;
-
-      if (totalEl) totalEl.textContent = String(total);
-      if (mediaEl) mediaEl.textContent = media.toFixed(1);
+      const itens = todasAvaliacoes();
+      const media = itens.length ? itens.reduce((soma, item) => soma + Number(item.nota || 0), 0) / itens.length : 0;
+      document.getElementById("avaliacoes-total").textContent = itens.length;
+      document.getElementById("avaliacoes-media").textContent = media.toFixed(1).replace(".", ",");
     }
 
-    function renderizarAvaliacoes() {
+    function renderizar() {
       atualizarResumo();
-
-      if (avaliacoes.length === 0) {
-        lista.innerHTML = `
-          <div class="avaliacao-vazio">
-            Nenhuma avaliacao salva ainda. Crie a primeira para ela aparecer aqui.
-          </div>
-        `;
+      let itens = todasAvaliacoes().filter((item) => !filtroTipo.value || item.tipo === filtroTipo.value);
+      itens = [...itens].sort(ordem.value === "nota"
+        ? (a, b) => Number(b.nota) - Number(a.nota)
+        : (a, b) => new Date(b.criadoEm) - new Date(a.criadoEm));
+      if (!itens.length) {
+        listaEl.innerHTML = '<div class="avaliacao-vazio">Nenhuma avaliação encontrada para este filtro.</div>';
         return;
       }
-
-      lista.innerHTML = avaliacoes
-        .map((avaliacao) => {
-          const rodovia = avaliacao.rodovia
-            ? ` - ${escaparHtml(avaliacao.rodovia)}`
-            : "";
-          const motorista = avaliacao.motorista
-            ? escaparHtml(avaliacao.motorista)
-            : "Motorista Truckway";
-
-          return `
-            <article class="avaliacao-card">
-              <div class="avaliacao-card__topo">
-                <div class="avaliacao-card__local">
-                  <strong>${escaparHtml(avaliacao.local)}</strong>
-                  <span class="avaliacao-card__meta">
-                    ${escaparHtml(avaliacao.tipo)}${rodovia}
-                  </span>
-                </div>
-                <span class="avaliacao-card__nota">${Number(avaliacao.nota)}/5</span>
-              </div>
-
-              <p class="avaliacao-card__comentario">
-                ${escaparHtml(avaliacao.comentario)}
-              </p>
-
-              <div class="avaliacao-card__rodape">
-                <span>${motorista} - ${formatarData(avaliacao.criadoEm)}</span>
-                <button
-                  class="avaliacao-card__excluir"
-                  type="button"
-                  data-excluir-avaliacao="${escaparHtml(avaliacao.id)}"
-                >
-                  Excluir
-                </button>
-              </div>
-            </article>
-          `;
-        })
-        .join("");
+      listaEl.innerHTML = itens.map((item) => {
+        const local = locaisPorId.get(item.pontoId);
+        const estrelas = "★".repeat(Number(item.nota)) + "☆".repeat(5 - Number(item.nota));
+        return `
+          <article class="avaliacao-card" data-avaliacao-id="${escaparHtml(item.id)}" data-origem="${escaparHtml(item.origem)}">
+            <div class="avaliacao-card__topo"><div class="avaliacao-card__local"><strong>${escaparHtml(item.local)}</strong><span class="avaliacao-card__meta">${rotulosTipo[item.tipo] || "Apoio"}${item.rodovia ? ` · ${escaparHtml(item.rodovia)}` : ""}</span></div><span class="avaliacao-card__nota" aria-label="${item.nota} de 5 estrelas">${estrelas}</span></div>
+            <p class="avaliacao-card__comentario">${escaparHtml(item.comentario)}</p>
+            <div class="avaliacao-card__rodape"><span class="avaliacao-card__autor"><strong>${escaparHtml(item.motorista || "Motorista Truckway")}</strong> · ${formatarData(item.criadoEm)} ${item.origem === "simulada" ? '<span class="avaliacao-card__simulada">Exemplo</span>' : ""}</span><span class="avaliacao-card__acoes">${local ? '<button type="button" data-avaliacao-acao="mapa">Mapa</button>' : ""}${item.proprio ? '<button type="button" class="avaliacao-card__excluir" data-avaliacao-acao="excluir">Excluir</button>' : ""}</span></div>
+          </article>`;
+      }).join("");
+      listaEl.querySelectorAll("[data-avaliacao-acao='mapa']").forEach((botao) => {
+        const card = botao.closest("[data-avaliacao-id]");
+        const item = itens.find((avaliacao) => String(avaliacao.id) === card.dataset.avaliacaoId);
+        botao.addEventListener("click", () => abrirNoMapa(locaisPorId.get(item.pontoId)));
+      });
     }
 
-    botoesNota.forEach((botao) => {
-      botao.addEventListener("click", () => {
-        selecionarNota(botao.dataset.nota);
-      });
-    });
+    function mostrarLocal() {
+      const local = locaisPorId.get(seletorPonto.value);
+      resumoLocal.hidden = !local;
+      if (local) resumoLocal.innerHTML = `<strong>${escaparHtml(rotulosTipo[local.tipo] || "Apoio")} · ${escaparHtml(local.rodovia)}</strong>${escaparHtml(local.descricao)}`;
+    }
 
-    form.addEventListener("submit", (evento) => {
-      evento.preventDefault();
+    document.querySelectorAll(".avaliacao-nota").forEach((botao) => botao.addEventListener("click", () => selecionarNota(botao.dataset.nota)));
+    comentario.addEventListener("input", () => { caracteres.textContent = comentario.value.length; });
+    seletorPonto.addEventListener("change", mostrarLocal);
+    filtroTipo.addEventListener("change", renderizar);
+    ordem.addEventListener("change", renderizar);
 
-      const novaAvaliacao = {
-        id: criarId(),
-        local: document.getElementById("avaliacao-local").value.trim(),
-        tipo: document.getElementById("avaliacao-tipo").value,
-        rodovia: document.getElementById("avaliacao-rodovia").value.trim(),
-        nota: Number(notaInput.value),
-        comentario: document.getElementById("avaliacao-comentario").value.trim(),
-        motorista: document.getElementById("avaliacao-motorista").value.trim(),
-        criadoEm: new Date().toISOString(),
-      };
-
-      if (!novaAvaliacao.local || !novaAvaliacao.comentario) {
-        if (feedback) feedback.textContent = "Preencha o local e o comentario.";
-        return;
-      }
-
-      const avaliacoesAtualizadas = [novaAvaliacao, ...avaliacoes];
-
-      if (!salvarAvaliacoes(avaliacoesAtualizadas)) {
-        if (feedback) {
-          feedback.textContent =
-            "Nao foi possivel salvar. Verifique o armazenamento do navegador.";
+    listaEl.addEventListener("click", async (evento) => {
+      const botao = evento.target.closest("[data-avaliacao-acao='excluir']");
+      if (!botao) return;
+      const card = botao.closest("[data-avaliacao-id]");
+      const id = card.dataset.avaliacaoId;
+      botao.disabled = true;
+      try {
+        if (card.dataset.origem === "comunidade" && window.AvaliacoesDB) {
+          await window.AvaliacoesDB.remover(id);
+          remotas = remotas.filter((item) => String(item.id) !== id);
+        } else {
+          locaisSalvas = locaisSalvas.filter((item) => String(item.id) !== id);
+          salvarAvaliacoesLocais(locaisSalvas);
         }
+        renderizar();
+      } catch (erro) {
+        feedback.classList.add("avaliacao-feedback--erro");
+        feedback.textContent = erro.message || "Não foi possível excluir a avaliação.";
+        botao.disabled = false;
+      }
+    });
+
+    form.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      feedback.classList.remove("avaliacao-feedback--erro");
+      const local = locaisPorId.get(seletorPonto.value);
+      const nova = {
+        pontoId: local?.id,
+        local: local?.nome,
+        tipo: local?.tipo,
+        rodovia: local?.rodovia || "",
+        nota: Number(notaInput.value),
+        comentario: comentario.value.trim(),
+      };
+      if (!local || !nova.nota || nova.comentario.length < 10) {
+        feedback.classList.add("avaliacao-feedback--erro");
+        feedback.textContent = "Escolha o local, dê uma nota e escreva pelo menos 10 caracteres.";
         return;
       }
-
-      avaliacoes = avaliacoesAtualizadas;
-      form.reset();
-      selecionarNota(5);
-      renderizarAvaliacoes();
-
-      if (feedback) {
-        feedback.textContent = "Avaliacao salva com sucesso.";
-        setTimeout(() => {
-          feedback.textContent = "";
-        }, 3500);
+      const enviar = form.querySelector("button[type='submit']");
+      enviar.disabled = true;
+      enviar.textContent = "Publicando…";
+      try {
+        if (window.AvaliacoesDB) {
+          const salva = await window.AvaliacoesDB.salvar(nova);
+          remotas = [salva, ...remotas.filter((item) => !(item.pontoId === salva.pontoId && item.proprio))];
+          feedback.textContent = "Avaliação publicada. Você pode atualizá-la avaliando este local novamente.";
+        } else {
+          const salva = { ...nova, id: criarId(), motorista: usuario?.nome || "Motorista local", criadoEm: new Date().toISOString(), origem: "local", proprio: true };
+          locaisSalvas = [salva, ...locaisSalvas.filter((item) => item.pontoId !== salva.pontoId)];
+          if (!salvarAvaliacoesLocais(locaisSalvas)) throw new Error("O navegador não permitiu salvar a avaliação.");
+          feedback.textContent = "Avaliação salva neste aparelho. Configure o banco para publicá-la à comunidade.";
+        }
+        comentario.value = "";
+        caracteres.textContent = "0";
+        selecionarNota(0);
+        renderizar();
+      } catch (erro) {
+        feedback.classList.add("avaliacao-feedback--erro");
+        feedback.textContent = erro.code === "AUTH_REQUIRED" ? "Entre na sua conta para publicar uma avaliação para a comunidade." : (erro.message || "Não foi possível publicar agora.");
+      } finally {
+        enviar.disabled = false;
+        enviar.textContent = "Publicar avaliação";
       }
     });
 
-    form.addEventListener("reset", () => {
-      setTimeout(() => selecionarNota(5), 0);
-    });
+    selecionarNota(0);
+    renderizar();
+    try {
+      const pendente = sessionStorage.getItem("truckway_avaliar_ponto");
+      if (pendente && locaisPorId.has(pendente)) { seletorPonto.value = pendente; mostrarLocal(); }
+      sessionStorage.removeItem("truckway_avaliar_ponto");
+    } catch (_) { /* storage indisponível */ }
 
-    lista.addEventListener("click", (evento) => {
-      const botaoExcluir = evento.target.closest("[data-excluir-avaliacao]");
-      if (!botaoExcluir) return;
+    usuario = await window.TruckwayAuth?.carregarUsuarioAtual?.();
+    if (usuario) identidade.textContent = `Você está avaliando como ${usuario.nome}.`;
+    else if (window.AvaliacoesDB) identidade.innerHTML = 'Para publicar na comunidade, <a href="paginas/login.html"><strong>entre na sua conta</strong></a>.';
+    else identidade.textContent = "Sem conexão com o banco: novas avaliações ficarão somente neste aparelho.";
 
-      const id = botaoExcluir.dataset.excluirAvaliacao;
-      avaliacoes = avaliacoes.filter((avaliacao) => avaliacao.id !== id);
-      salvarAvaliacoes(avaliacoes);
-      renderizarAvaliacoes();
-    });
-
-    selecionarNota(5);
-    renderizarAvaliacoes();
+    if (window.AvaliacoesDB) {
+      try {
+        remotas = await window.AvaliacoesDB.listar();
+        renderizar();
+      } catch (_) {
+        document.getElementById("avaliacoes-origem").textContent = "Exibindo exemplos e avaliações deste aparelho. Execute o schema para carregar a comunidade.";
+      }
+    }
   }
 
   function registrar() {
-    if (!window.Roteador) {
-      window.addEventListener("load", registrar);
-      return;
-    }
-
+    if (!window.Roteador) { window.addEventListener("load", registrar, { once: true }); return; }
     window.Roteador.registrarHook("avaliacoes", iniciarAvaliacoes);
   }
-
   registrar();
 })();

@@ -208,11 +208,24 @@
 .popup-bloqueio__observacao { margin: 0; padding: 8px; border-radius: 7px; background: #f1f5f9; color: #475569; font-size: 12px; line-height: 1.4; }
 .popup-bloqueio__acoes { display: grid; gap: 7px; }
 .popup-bloqueio__solicitar,
+.popup-bloqueio__ignorar,
+.popup-bloqueio__reativar,
+.popup-bloqueio__ativar,
+.popup-bloqueio__liberar,
 .popup-bloqueio__form-remocao button {
   border: 0; border-radius: 7px; padding: 7px 10px; background: #0c61eb; color: #fff;
   font: inherit; font-weight: 700; cursor: pointer;
 }
 .popup-bloqueio__solicitar:hover { background: #0a52c8; }
+.popup-bloqueio__ignorar { background: #64748b; }
+.popup-bloqueio__ignorar:hover { background: #475569; }
+.popup-bloqueio__reativar { background: #15803d; }
+.popup-bloqueio__reativar:hover { background: #166534; }
+.popup-bloqueio__ativar { background: #b45309; }
+.popup-bloqueio__ativar:hover { background: #92400e; }
+.popup-bloqueio__liberar { background: #0369a1; }
+.popup-bloqueio__liberar:hover { background: #075985; }
+.popup-bloqueio__acoes button:disabled { opacity: .55; cursor: wait; }
 .popup-bloqueio__form-remocao { display: grid; gap: 7px; }
 .popup-bloqueio__form-remocao label { display: grid; gap: 5px; color: #334155; font-size: 12px; font-weight: 700; }
 .popup-bloqueio__form-remocao textarea,
@@ -418,33 +431,22 @@
    Pins de POI
 ───────────────────────────────────────── */
 .pin-poi {
-  width: 42px; height: 42px;
+  width: 26px; height: 26px;
   border-radius: 50%;
-  border: 3px solid #fff;
-  box-shadow: 0 4px 11px rgba(15, 23, 42, 0.28);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.28);
   display: flex; align-items: center; justify-content: center;
-  font-size: 1.28rem;
+  font-size: 0.78rem;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .pin-poi span { display: block; line-height: 1; filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.18)); }
-.pin-poi:hover { transform: scale(1.14); box-shadow: 0 6px 15px rgba(15, 23, 42, 0.38); }
-
-/* Em zoom baixo os pontos continuam clicáveis, mas não escondem a cidade. */
-#mapa-container.mapa-pois--compactos .pin-poi {
-  transform: scale(0.52);
-  transform-origin: center;
-}
-#mapa-container.mapa-pois--compactos .pin-poi:hover { transform: scale(0.64); }
-#mapa-container.mapa-pois--minimos .pin-poi {
-  transform: scale(0.32);
-  transform-origin: center;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
-}
-#mapa-container.mapa-pois--minimos .pin-poi:hover { transform: scale(0.44); }
+.pin-poi:hover { transform: scale(1.1); box-shadow: 0 4px 10px rgba(15, 23, 42, 0.38); }
 
 .pin-poi--posto   { background: linear-gradient(145deg, #fff7ed, #fed7aa); }
+.pin-poi--restaurante { background: linear-gradient(145deg, #f0fdf4, #bbf7d0); color: #166534; }
+.pin-poi--pousada { background: linear-gradient(145deg, #faf5ff, #e9d5ff); color: #6b21a8; }
 .pin-poi--balanca { background: linear-gradient(145deg, #eff6ff, #bfdbfe); color: #0f3f84; }
 .pin-poi--inativo { opacity: 0.52; filter: grayscale(0.8); }
 
@@ -453,6 +455,8 @@
   box-shadow: 0 5px 15px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(226, 232, 240, 0.16);
 }
 .mapa-wrapper--noite .pin-poi--posto { background: linear-gradient(145deg, #f59e0b, #b45309); }
+.mapa-wrapper--noite .pin-poi--restaurante { background: linear-gradient(145deg, #4ade80, #15803d); color: #f0fdf4; }
+.mapa-wrapper--noite .pin-poi--pousada { background: linear-gradient(145deg, #c084fc, #7e22ce); color: #faf5ff; }
 .mapa-wrapper--noite .pin-poi--balanca { background: linear-gradient(145deg, #38bdf8, #1d4ed8); color: #eff6ff; }
 .mapa-wrapper--noite .pin-poi span { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.48)); }
 

@@ -96,9 +96,24 @@
                             <input type="text" id="cnh" placeholder="Ex: Categoria E">
                         </label>
 
-                        <label class="perfil-grid__cheio">
-                            <span>Caminhao</span>
+                        <label>
+                            <span>Modelo do caminhão</span>
                             <input type="text" id="caminhao" placeholder="Ex: Volvo FH 540">
+                        </label>
+
+                        <label>
+                            <span>Categoria do veículo</span>
+                            <select id="veiculoCategoria" required>
+                                <option value="caminhao_3_4">Caminhão leve (3/4) — 2 eixos</option>
+                                <option value="toco_2e">Toco — 2 eixos</option>
+                                <option value="trucado_3e">Trucado — 3 eixos</option>
+                                <option value="carreta_4e">Carreta — 4 eixos (2S2)</option>
+                                <option value="carreta_5e">Carreta — 5 eixos (2S3)</option>
+                                <option value="carreta_6e">Carreta — 6 eixos (3S3)</option>
+                                <option value="bitrem_7e">Bitrem — 7 eixos</option>
+                                <option value="rodotrem_9e">Rodotrem — 9 eixos</option>
+                            </select>
+                            <small class="perfil-ajuda">Usada para calcular rotas e avaliar bloqueios compatíveis com o seu caminhão.</small>
                         </label>
                     </div>
 
@@ -152,6 +167,7 @@
     <script src="../js/supabase.js"></script>
     <script src="../js/principal.js"></script>
     <script src="../js/auth.js"></script>
+    <script src="../js/veiculos.js"></script>
     <script src="../js/perfil.js"></script>
 </body>
 
