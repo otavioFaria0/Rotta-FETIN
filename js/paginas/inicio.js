@@ -3,25 +3,9 @@ function _obterPrimeiroNomeDoPerfil(nome) {
   return String(nome || "").trim().split(/\s+/).filter(Boolean)[0] || "Motorista";
 }
 
-async function _atualizarSaudacaoComPerfil(periodo, elemento) {
-  try {
-    const auth = window.RottaAuth;
-    let usuario = auth?.obterUsuarioAtual?.() || null;
-    if (!usuario && typeof auth?.carregarUsuarioAtual === "function") {
-      usuario = await auth.carregarUsuarioAtual();
-    }
-
-    // A página pode ter mudado enquanto o perfil era carregado do Supabase.
-    if (document.getElementById("inicio-saudacao") !== elemento) return;
-    elemento.textContent = `${periodo}, ${_obterPrimeiroNomeDoPerfil(usuario?.nome)}`;
-  } catch (erro) {
-    console.warn("Não foi possível personalizar a saudação:", erro);
-  }
-}
-
-
 function iniciarInicio() {
   if (typeof Dados === "undefined") return;
+  window.RottaInicio?.parar?.();
 
   const POSICAO_PADRAO = { lat: -22.2568, lon: -45.7036 };
   const CHAVE_CONFIRMACOES_BALANCA = "rotta_confirmacoes_balanca";
@@ -221,18 +205,7 @@ function iniciarInicio() {
     }
   }
 
-  const hora = new Date().getHours();
-  const periodo = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
-
   const el = document.getElementById("inicio-saudacao");
-  if (el) {
-    el.textContent = `${periodo}, Motorista`;
-    void _atualizarSaudacaoComPerfil(periodo, el);
-  }
-
-  const saudacao = document.getElementById("inicio-saudacao");
-  if (saudacao) saudacao.textContent = `${periodo}, Motorista`;
-
   let contexto = document.getElementById("inicio-periodo");
   if (!contexto) {
     const subtitulo = document.querySelector(".inicio__subtitulo");
@@ -243,11 +216,71 @@ function iniciarInicio() {
       subtitulo.insertAdjacentElement("afterend", contexto);
     }
   }
-  if (contexto) {
-    const data = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
-    const horario = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date());
-    contexto.textContent = `${data} · ${horario} — ${hora < 18 ? "Planeje a próxima parada com tranquilidade." : "Priorize uma parada segura para descansar."}`;
+  let nomeSaudacao = _obterPrimeiroNomeDoPerfil(window.RottaAuth?.obterUsuarioAtual?.()?.nome);
+  let temporizadorHorario = null;
+  let intervaloHorario = null;
+  let ativo = true;
+
+  function inicioAindaAberto() {
+    return ativo && document.getElementById("inicio-saudacao") === el;
   }
+
+  function atualizarDataEHora() {
+    if (!inicioAindaAberto()) return;
+    const agora = new Date();
+    const horaAtual = agora.getHours();
+    const periodoAtual = horaAtual < 12 ? "Bom dia" : horaAtual < 18 ? "Boa tarde" : "Boa noite";
+    el.textContent = `${periodoAtual}, ${nomeSaudacao}`;
+
+    if (contexto) {
+      const data = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(agora);
+      const horario = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(agora);
+      const mensagem = horaAtual < 18 ? "Planeje a próxima parada com tranquilidade." : "Priorize uma parada segura para descansar.";
+      contexto.textContent = `${data} · ${horario} — ${mensagem}`;
+    }
+  }
+
+  async function atualizarPerfil({ forcarCarregamento = false } = {}) {
+    try {
+      const auth = window.RottaAuth;
+      let usuario = forcarCarregamento ? null : auth?.obterUsuarioAtual?.() || null;
+      if (!usuario && typeof auth?.carregarUsuarioAtual === "function") usuario = await auth.carregarUsuarioAtual();
+      if (!inicioAindaAberto()) return;
+      nomeSaudacao = _obterPrimeiroNomeDoPerfil(usuario?.nome);
+      atualizarDataEHora();
+    } catch (erro) {
+      console.warn("Não foi possível atualizar a saudação:", erro);
+    }
+  }
+
+  function atualizarAoRetornar() {
+    if (document.visibilityState && document.visibilityState !== "visible") return;
+    atualizarDataEHora();
+    void atualizarPerfil({ forcarCarregamento: true });
+  }
+
+  function pararAtualizacao() {
+    ativo = false;
+    if (temporizadorHorario !== null) window.clearTimeout(temporizadorHorario);
+    if (intervaloHorario !== null) window.clearInterval(intervaloHorario);
+    document.removeEventListener("visibilitychange", atualizarAoRetornar);
+    window.removeEventListener("focus", atualizarAoRetornar);
+  }
+
+  function agendarAtualizacaoHorario() {
+    const atrasoAteProximoMinuto = 60000 - (Date.now() % 60000) + 25;
+    temporizadorHorario = window.setTimeout(() => {
+      atualizarDataEHora();
+      intervaloHorario = window.setInterval(atualizarDataEHora, 60000);
+    }, atrasoAteProximoMinuto);
+  }
+
+  window.RottaInicio = { parar: pararAtualizacao };
+  atualizarDataEHora();
+  void atualizarPerfil({ forcarCarregamento: true });
+  document.addEventListener("visibilitychange", atualizarAoRetornar);
+  window.addEventListener("focus", atualizarAoRetornar);
+  agendarAtualizacaoHorario();
 
   document.querySelectorAll("[data-inicio-abrir]").forEach((botao) => botao.addEventListener("click", () => window.Roteador?.ir(botao.dataset.inicioAbrir)));
   document.querySelectorAll("[data-inicio-tipo]").forEach((botao) => botao.addEventListener("click", () => {
