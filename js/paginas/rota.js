@@ -1,5 +1,5 @@
 // ============================================================
-//  js/paginas/rota.js — Truckway  (versão melhorada)
+//  js/paginas/rota.js — Rotta  (versão melhorada)
 //  Melhorias implementadas:
 //    • Suporte a múltiplos waypoints (paradas intermediárias)
 //    • Instruções de manobra (turn-by-turn) com painel dedicado
@@ -31,8 +31,8 @@
   let _instrucoes       = [];   // array de steps retornados pelo ORS
   let _instrucaoAtual   = 0;    // índice da instrução sendo exibida
   let _modoNavegando    = false;
-  let _veiculoAtivo = window.TruckwayVeiculos?.obter?.() || 'toco_2e';
-  let _dimAtual = { ...(window.TruckwayVeiculos?.dados?.(_veiculoAtivo) || { peso: 16, altura: 4.4, largura: 2.6, comprimento: 14.0 }) };
+  let _veiculoAtivo = window.RottaVeiculos?.obter?.() || 'toco_2e';
+  let _dimAtual = { ...(window.RottaVeiculos?.dados?.(_veiculoAtivo) || { peso: 16, altura: 4.4, largura: 2.6, comprimento: 14.0 }) };
 
   // Consumo médio em litros/100km por tipo de veículo (referência ANTT)
   const CONSUMO_VEICULO = {
@@ -62,8 +62,8 @@
   const TILES_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
   const TILES_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   const ZOOM_MIN_BLOQUEIOS = 12;
-  const PANE_ROTA = 'truckway-rota';
-  const PANE_BLOQUEIOS = 'truckway-bloqueios';
+  const PANE_ROTA = 'rotta-rota';
+  const PANE_BLOQUEIOS = 'rotta-bloqueios';
 
   function _debounce(fn, wait = 300) {
     let t = null;
@@ -76,17 +76,17 @@
   // A tela de rota consulta o mesmo repositório em memória usado pelo mapa.
   // O fallback mantém compatibilidade quando este módulo é carregado sozinho.
   function _obterBloqueiosAtuais() {
-    if (typeof window.TruckwayObterBloqueios === 'function') {
-      return window.TruckwayObterBloqueios();
+    if (typeof window.RottaObterBloqueios === 'function') {
+      return window.RottaObterBloqueios();
     }
-    const emMemoria = window.TruckwayBloqueiosGeoJSON?.features;
+    const emMemoria = window.RottaBloqueiosGeoJSON?.features;
     if (Array.isArray(emMemoria)) return emMemoria;
     return [];
   }
 
   function _obterBloqueiosParaRota() {
     return _obterBloqueiosAtuais().filter((bloqueio) =>
-      window.TruckwayVeiculos?.afetaCategoria?.(bloqueio, _veiculoAtivo) !== false
+      window.RottaVeiculos?.afetaCategoria?.(bloqueio, _veiculoAtivo) !== false
     );
   }
 
@@ -108,15 +108,15 @@
 
   async function _carregarBloqueiosDaNuvem() {
     try {
-      if (window.TruckwayBloqueiosProntos) {
-        await window.TruckwayBloqueiosProntos;
+      if (window.RottaBloqueiosProntos) {
+        await window.RottaBloqueiosProntos;
         _desenharBloqueiosRota();
         _atualizarPainelBloqueiosRota();
         return;
       }
-      if (!window.BloqueiosDB) throw new Error(window.TruckwaySupabaseErro || 'Supabase indisponível.');
+      if (!window.BloqueiosDB) throw new Error(window.RottaSupabaseErro || 'Supabase indisponível.');
       const features = await window.BloqueiosDB.listar();
-      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features };
+      window.RottaBloqueiosGeoJSON = { type: 'FeatureCollection', features };
       _desenharBloqueiosRota();
       _atualizarPainelBloqueiosRota();
       if (!_canalBloqueiosRota) _canalBloqueiosRota = window.BloqueiosDB.assinarAoVivo(() => { void _carregarBloqueiosDaNuvem(); });
@@ -124,26 +124,26 @@
   }
 
   // Reage a alterações nos bloqueios vindos do módulo de mapas
-  window.addEventListener('truckway:bloqueios:changed', (e) => {
+  window.addEventListener('rotta:bloqueios:changed', (e) => {
     try {
-      console.log('[Rota] recebeu truckway:bloqueios:changed', e && e.detail && e.detail.geojson?.features?.length);
+      console.log('[Rota] recebeu rotta:bloqueios:changed', e && e.detail && e.detail.geojson?.features?.length);
       // redesenha os bloqueios no mapa de rota
       _desenharBloqueiosRota();
       _atualizarPainelBloqueiosRota();
       _versaoCalculo++;
-      const estadoAtual = window.TruckwayEstado;
+      const estadoAtual = window.RottaEstado;
       const recebidos = e?.detail?.geojson?.features || _obterBloqueiosAtuais();
       const bloqueiosAtuais = recebidos.filter((bloqueio) =>
-        window.TruckwayVeiculos?.afetaCategoria?.(bloqueio, _veiculoAtivo) !== false
+        window.RottaVeiculos?.afetaCategoria?.(bloqueio, _veiculoAtivo) !== false
       );
       // Nunca mantenha visível uma rota que passou a cruzar um novo bloqueio.
       if (estadoAtual?.rotaGeoJSON && _encontrarBloqueiosNaRota(estadoAtual.rotaGeoJSON, bloqueiosAtuais).length) {
-        window.TruckwayEstado = { ...estadoAtual, rotaGeoJSON: null, rotaOriginalGeoJSON: null, bloqueiosNaRota: [] };
+        window.RottaEstado = { ...estadoAtual, rotaGeoJSON: null, rotaOriginalGeoJSON: null, bloqueiosNaRota: [] };
         _desenharRota({ ajustarViewport: false });
-        window.dispatchEvent(new CustomEvent('truckway:rota:changed', {
-          detail: { estado: window.TruckwayEstado, preservarViewport: true, motivo: 'bloqueios' },
+        window.dispatchEvent(new CustomEvent('rotta:rota:changed', {
+          detail: { estado: window.RottaEstado, preservarViewport: true, motivo: 'bloqueios' },
         }));
-        window.TruckwayShowToast?.('Novo bloqueio na rota — recalculando uma alternativa segura…', 3500);
+        window.RottaShowToast?.('Novo bloqueio na rota — recalculando uma alternativa segura…', 3500);
       }
       // se já houver uma rota calculada, recalcula considerando os bloqueios
       if (_origemCoords && _destinoCoords) {
@@ -155,8 +155,8 @@
     }
   });
 
-  window.addEventListener('truckway:veiculo:changed', (evento) => {
-    _aplicarVeiculoAtivo(evento?.detail?.categoria || window.TruckwayVeiculos?.obter?.() || 'toco_2e');
+  window.addEventListener('rotta:veiculo:changed', (evento) => {
+    _aplicarVeiculoAtivo(evento?.detail?.categoria || window.RottaVeiculos?.obter?.() || 'toco_2e');
     _assinaturaBloqueiosRota = null;
     _desenharBloqueiosRota();
     _atualizarPainelBloqueiosRota();
@@ -194,7 +194,7 @@
     _mapa.on('zoomend', _atualizarVisibilidadeBloqueiosRota);
     _atualizarVisibilidadeBloqueiosRota();
 
-    if (window.TruckwayEstado?.rotaGeoJSON) {
+    if (window.RottaEstado?.rotaGeoJSON) {
       setTimeout(() => { _mapa.invalidateSize(); _desenharRota(); }, 300);
     } else {
       setTimeout(() => _mapa.invalidateSize(), 300);
@@ -219,7 +219,7 @@
       try {
         const ehArea = /Polygon/.test(feat.geometry?.type || '');
         const ignorado = Boolean(feat.properties?.ignorado_pelo_usuario);
-        const afetaVeiculo = window.TruckwayVeiculos?.afetaCategoria?.(feat, _veiculoAtivo) !== false;
+        const afetaVeiculo = window.RottaVeiculos?.afetaCategoria?.(feat, _veiculoAtivo) !== false;
         const cor = ignorado ? '#64748b' : (afetaVeiculo ? '#dc2626' : '#d97706');
         L.geoJSON(feat, {
           pane: PANE_BLOQUEIOS,
@@ -230,8 +230,8 @@
             lineCap: 'round', lineJoin: 'round',
           },
           onEachFeature: (_, layer) => {
-            if (typeof window.TruckwayCriarPopupBloqueio !== 'function') return;
-            layer.bindPopup(() => window.TruckwayCriarPopupBloqueio(feat, ehArea, {
+            if (typeof window.RottaCriarPopupBloqueio !== 'function') return;
+            layer.bindPopup(() => window.RottaCriarPopupBloqueio(feat, ehArea, {
               onRemover: (id) => _removerBloqueioDaRota(id),
               onIgnorar: (id, valor) => _definirBloqueioIgnoradoNaRota(id, valor),
               onAtivar: (id, valor) => _definirBloqueioAtivadoNaRota(id, valor),
@@ -271,7 +271,7 @@
   // ══════════════════════════════════════════
 
    function _desenharRota({ ajustarViewport = true } = {}) {
-    const estado = window.TruckwayEstado;
+    const estado = window.RottaEstado;
     if (!_mapa || !_camadaRota) return;
 
     _camadaRota.clearLayers();
@@ -386,17 +386,17 @@
     }
 
     // Tenta pegar a posição já capturada pelo mapas.js primeiro
-    const posAtual = window.TruckwayPosicaoAtual;
+    const posAtual = window.RottaPosicaoAtual;
     if (posAtual) {
       _aplicarMinhaLocalizacao(posAtual.lat, posAtual.lon, btn);
-      try { window.TruckwayFollowPosition = true; } catch (e) {}
+      try { window.RottaFollowPosition = true; } catch (e) {}
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
       ({ coords: { latitude, longitude } }) => {
         _aplicarMinhaLocalizacao(latitude, longitude, btn);
-        try { window.TruckwayFollowPosition = true; } catch (e) {}
+        try { window.RottaFollowPosition = true; } catch (e) {}
       },
       () => {
         alert('Não foi possível obter sua localização.');
@@ -637,14 +637,14 @@
         observacao: detalhes.observacao || '',
       },
     };
-    if (typeof window.TruckwayAdicionarBloqueio === 'function') return await window.TruckwayAdicionarBloqueio(feature);
+    if (typeof window.RottaAdicionarBloqueio === 'function') return await window.RottaAdicionarBloqueio(feature);
     try {
-      if (!window.BloqueiosDB) throw new Error(window.TruckwaySupabaseErro || 'Supabase indisponível.');
+      if (!window.BloqueiosDB) throw new Error(window.RottaSupabaseErro || 'Supabase indisponível.');
       const bloqueioSalvo = await window.BloqueiosDB.adicionar(feature);
       const bloqueios = [..._obterBloqueiosAtuais(), bloqueioSalvo];
-      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: bloqueios };
-      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', {
-        detail: { geojson: window.TruckwayBloqueiosGeoJSON, acao: 'adicionar', bloqueioId: bloqueioSalvo.id },
+      window.RottaBloqueiosGeoJSON = { type: 'FeatureCollection', features: bloqueios };
+      window.dispatchEvent(new CustomEvent('rotta:bloqueios:changed', {
+        detail: { geojson: window.RottaBloqueiosGeoJSON, acao: 'adicionar', bloqueioId: bloqueioSalvo.id },
       }));
       return true;
     } catch (erro) {
@@ -695,13 +695,13 @@
     bloqueios.forEach((bloqueio) => {
       const item = document.createElement('div');
       const nome = document.createElement('span');
-      const causa = window.TruckwayRotuloCausa?.(bloqueio.properties?.causa) || 'Bloqueio';
-      const categoria = window.TruckwayVeiculos?.rotulo?.(bloqueio.properties?.veiculo_categoria) || 'Não informado';
+      const causa = window.RottaRotuloCausa?.(bloqueio.properties?.causa) || 'Bloqueio';
+      const categoria = window.RottaVeiculos?.rotulo?.(bloqueio.properties?.veiculo_categoria) || 'Não informado';
       const estado = bloqueio.properties?.ignorado_pelo_usuario
         ? ' · ignorado por você'
         : (bloqueio.properties?.ativado_pelo_usuario
           ? ' · ativado por você'
-          : (window.TruckwayVeiculos?.afetaNaturalmente?.(bloqueio, _veiculoAtivo) === false ? ' · liberado para seu veículo' : ''));
+          : (window.RottaVeiculos?.afetaNaturalmente?.(bloqueio, _veiculoAtivo) === false ? ' · liberado para seu veículo' : ''));
       nome.textContent = `${causa} · ${categoria} · @${bloqueio.properties?.autor_usuario || 'desconhecido'}${estado}`;
       const acoes = document.createElement('span'); acoes.className = 'rota-painel-bloqueios__acoes';
       const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'rota-painel-bloqueios__ver'; ver.textContent = 'Detalhes';
@@ -718,8 +718,8 @@
       const limites = L.geoJSON(bloqueio).getBounds();
       if (limites.isValid()) {
         _mapa.fitBounds(limites, { padding: [70, 70], maxZoom: 16, animate: true });
-        if (typeof window.TruckwayCriarPopupBloqueio === 'function') {
-          L.popup({ maxWidth: 310 }).setLatLng(limites.getCenter()).setContent(window.TruckwayCriarPopupBloqueio(
+        if (typeof window.RottaCriarPopupBloqueio === 'function') {
+          L.popup({ maxWidth: 310 }).setLatLng(limites.getCenter()).setContent(window.RottaCriarPopupBloqueio(
             bloqueio, /Polygon/.test(bloqueio.geometry?.type || ''),
             {
               onRemover: (bloqueioId) => _removerBloqueioDaRota(bloqueioId),
@@ -738,15 +738,15 @@
       const salvos = _obterBloqueiosAtuais();
       const bloqueio = salvos.find((item) => String(item.id) === String(id));
       if (!bloqueio) return false;
-      if (typeof window.TruckwayRemoverBloqueio === 'function') return await window.TruckwayRemoverBloqueio(bloqueio.id);
-      if (!window.BloqueiosDB) throw new Error(window.TruckwaySupabaseErro || 'Supabase indisponível.');
+      if (typeof window.RottaRemoverBloqueio === 'function') return await window.RottaRemoverBloqueio(bloqueio.id);
+      if (!window.BloqueiosDB) throw new Error(window.RottaSupabaseErro || 'Supabase indisponível.');
       await window.BloqueiosDB.remover(bloqueio.id);
       const restantes = salvos.filter((item) => String(item.id) !== String(bloqueio.id));
-      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: restantes };
-      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', {
-        detail: { geojson: window.TruckwayBloqueiosGeoJSON, acao: 'remover', bloqueioId: bloqueio.id },
+      window.RottaBloqueiosGeoJSON = { type: 'FeatureCollection', features: restantes };
+      window.dispatchEvent(new CustomEvent('rotta:bloqueios:changed', {
+        detail: { geojson: window.RottaBloqueiosGeoJSON, acao: 'remover', bloqueioId: bloqueio.id },
       }));
-      window.TruckwayShowToast?.('Bloqueio removido.');
+      window.RottaShowToast?.('Bloqueio removido.');
       return true;
     } catch (erro) {
       console.warn('[Rota] não foi possível remover o bloqueio', erro);
@@ -765,27 +765,27 @@
           ativado_pelo_usuario: valor === 'ativado',
         } }
         : item);
-      window.TruckwayBloqueiosGeoJSON = { type: 'FeatureCollection', features: atualizados };
-      window.dispatchEvent(new CustomEvent('truckway:bloqueios:changed', {
-        detail: { geojson: window.TruckwayBloqueiosGeoJSON, acao: `preferencia-${valor}`, bloqueioId: id },
+      window.RottaBloqueiosGeoJSON = { type: 'FeatureCollection', features: atualizados };
+      window.dispatchEvent(new CustomEvent('rotta:bloqueios:changed', {
+        detail: { geojson: window.RottaBloqueiosGeoJSON, acao: `preferencia-${valor}`, bloqueioId: id },
       }));
       return true;
     } catch (erro) {
-      window.TruckwayShowToast?.(erro.message || 'Não foi possível atualizar o bloqueio.');
+      window.RottaShowToast?.(erro.message || 'Não foi possível atualizar o bloqueio.');
       return false;
     }
   }
 
   function _definirBloqueioIgnoradoNaRota(id, ignorado) {
-    if (typeof window.TruckwayDefinirBloqueioIgnorado === 'function') {
-      return window.TruckwayDefinirBloqueioIgnorado(id, ignorado);
+    if (typeof window.RottaDefinirBloqueioIgnorado === 'function') {
+      return window.RottaDefinirBloqueioIgnorado(id, ignorado);
     }
     return _definirPreferenciaBloqueioNaRota(id, ignorado ? 'ignorado' : 'padrao');
   }
 
   function _definirBloqueioAtivadoNaRota(id, ativado) {
-    if (typeof window.TruckwayDefinirBloqueioAtivado === 'function') {
-      return window.TruckwayDefinirBloqueioAtivado(id, ativado);
+    if (typeof window.RottaDefinirBloqueioAtivado === 'function') {
+      return window.RottaDefinirBloqueioAtivado(id, ativado);
     }
     return _definirPreferenciaBloqueioNaRota(id, ativado ? 'ativado' : 'padrao');
   }
@@ -800,7 +800,7 @@
     const painel = document.createElement('div');
     painel.className = 'rota-desenho-bloqueio';
     painel.innerHTML = '<strong>Bloqueio</strong><span>Toque na via para marcar o trecho.</span><div><button type="button" data-acao="desfazer">Desfazer</button><button type="button" data-acao="salvar" disabled>Salvar</button><button type="button" data-acao="cancelar">Cancelar</button></div>';
-    const camposCausa = window.TruckwayCriarCamposCausa?.(`rota-bloqueio-${Date.now()}`);
+    const camposCausa = window.RottaCriarCamposCausa?.(`rota-bloqueio-${Date.now()}`);
     if (camposCausa) painel.insertBefore(camposCausa.container, painel.querySelector('div'));
     wrapper.appendChild(painel);
     const texto = painel.querySelector('span');
@@ -817,7 +817,7 @@
     }
     function aoClicarMapa(e) { pontos.push([e.latlng.lat, e.latlng.lng]); atualizar(); }
     function encerrar() { _mapa?.off('click', aoClicarMapa); previa.remove(); painel.remove(); _desenhoBloqueioRota = null; }
-    function cancelar(mostrar = true) { encerrar(); if (mostrar) window.TruckwayShowToast?.('Marcação de bloqueio cancelada.'); }
+    function cancelar(mostrar = true) { encerrar(); if (mostrar) window.RottaShowToast?.('Marcação de bloqueio cancelada.'); }
     async function concluir() {
       if (pontos.length < 2 || !camposCausa?.select.value || !camposCausa?.veiculo.value) return;
       salvar.disabled = true;
@@ -828,7 +828,7 @@
       });
       if (salvo) {
         encerrar();
-        window.TruckwayShowToast?.('Bloqueio salvo. Recalculando rota segura…', 3000);
+        window.RottaShowToast?.('Bloqueio salvo. Recalculando rota segura…', 3000);
       } else atualizar();
     }
     _desenhoBloqueioRota = { cancelar };
@@ -841,8 +841,8 @@
   }
 
   function _temaNoturnoRota() {
-    if (window.TruckwayTema?.modoEscuro) return window.TruckwayTema.modoEscuro();
-    try { return localStorage.getItem('truckway_tema_mapa') === 'noite'; } catch (_) { return false; }
+    if (window.RottaTema?.modoEscuro) return window.RottaTema.modoEscuro();
+    try { return localStorage.getItem('rotta_tema_mapa') === 'noite'; } catch (_) { return false; }
   }
 
   function _aplicarTemaRota() {
@@ -862,11 +862,11 @@
   }
 
   function _alternarTemaRota() {
-    if (window.TruckwayTema?.alternar) {
-      window.TruckwayTema.alternar();
+    if (window.RottaTema?.alternar) {
+      window.RottaTema.alternar();
       return;
     }
-    try { localStorage.setItem('truckway_tema_mapa', _temaNoturnoRota() ? 'dia' : 'noite'); } catch (_) { return; }
+    try { localStorage.setItem('rotta_tema_mapa', _temaNoturnoRota() ? 'dia' : 'noite'); } catch (_) { return; }
     _aplicarTemaRota();
   }
 
@@ -1253,7 +1253,7 @@
       if (!permitirFallbackOSRM) {
         throw new Error('OpenRouteService indisponível para este recálculo.');
       }
-      console.warn('[Truckway/Rota] ORS_API_KEY ausente — usando fallback OSRM.');
+      console.warn('[Rotta/Rota] ORS_API_KEY ausente — usando fallback OSRM.');
       return _chamarOSRM(pontos);
     }
 
@@ -1279,11 +1279,11 @@
         instructions_format: 'text',
         language: 'pt',
       };
-      console.info('[Truckway/Rota] Restrições HGV enviadas', body.options.profile_params.restrictions);
+      console.info('[Rotta/Rota] Restrições HGV enviadas', body.options.profile_params.restrictions);
 
       if (avoidFeatures?.type && Array.isArray(avoidFeatures.coordinates)) {
         body.options.avoid_polygons = avoidFeatures;
-        console.log(`[Truckway/Rota] Enviando avoid_polygons ao ORS com ${avoidFeatures.coordinates.length} bloqueio(s).`);
+        console.log(`[Rotta/Rota] Enviando avoid_polygons ao ORS com ${avoidFeatures.coordinates.length} bloqueio(s).`);
       }
 
       // A chave como parâmetro é aceita pela ORS e evita o cabeçalho
@@ -1314,7 +1314,7 @@
       if (!permitirFallbackOSRM) {
         throw error;
       }
-      console.warn('[Truckway/Rota] ORS falhou, usando fallback OSRM', error);
+      console.warn('[Rotta/Rota] ORS falhou, usando fallback OSRM', error);
       return _chamarOSRM(pontos);
     }
   }
@@ -1341,8 +1341,8 @@
     ];
 
     try {
-      if (window.TruckwayBloqueiosProntos) {
-        await window.TruckwayBloqueiosProntos;
+      if (window.RottaBloqueiosProntos) {
+        await window.RottaBloqueiosProntos;
         if (versaoDesteCalculo !== _versaoCalculo) return;
       }
       const bloqueios = _obterBloqueiosParaRota();
@@ -1358,7 +1358,7 @@
 
       if (bloqueiosNaRota.length) {
         console.log(`[Rota] detectados ${bloqueiosNaRota.length} bloqueio(s) cruzando a rota.`);
-        try { window.TruckwayShowToast && window.TruckwayShowToast('Bloqueio detectado na rota — tentando recalcular...', 3000); } catch (e) {}
+        try { window.RottaShowToast && window.RottaShowToast('Bloqueio detectado na rota — tentando recalcular...', 3000); } catch (e) {}
       }
 
       let rotaFinal = rotaBase;
@@ -1378,7 +1378,7 @@
             if (tentativaORS) {
               rotaFinal = tentativaORS;
               avisoBloqueio = true;
-              try { window.TruckwayShowToast && window.TruckwayShowToast('Rota desviada com sucesso (ORS).', 2500); } catch (e) {}
+              try { window.RottaShowToast && window.RottaShowToast('Rota desviada com sucesso (ORS).', 2500); } catch (e) {}
             } else {
               // se falhou no ORS, tenta fallback heurístico OSRM
               console.log('[Rota] ORS não retornou rota válida para todos os bloqueios; tentando fallback heurístico (OSRM + waypoints).');
@@ -1393,16 +1393,16 @@
                 rotaFinal = tentativaHeur;
                 avisoBloqueio = true;
                 rotaOriginal = rotaBase;
-                try { window.TruckwayShowToast && window.TruckwayShowToast('Rota desviada (fallback heurístico).', 3000); } catch (e) {}
+                try { window.RottaShowToast && window.RottaShowToast('Rota desviada (fallback heurístico).', 3000); } catch (e) {}
               } else {
-                console.warn('[Truckway/Rota] Não foi possível gerar rota desviada para todos os bloqueios; mantendo rota base.');
-                try { window.TruckwayShowToast && window.TruckwayShowToast('Falha ao desviar rota — mantendo rota original.', 4000); } catch (e) {}
+                console.warn('[Rotta/Rota] Não foi possível gerar rota desviada para todos os bloqueios; mantendo rota base.');
+                try { window.RottaShowToast && window.RottaShowToast('Falha ao desviar rota — mantendo rota original.', 4000); } catch (e) {}
                 throw new Error('Não foi possível encontrar uma alternativa segura para todos os bloqueios.');
               }
             }
           } catch (err) {
-            console.warn('[Truckway/Rota] Erro durante tentativa de reroute', err);
-            try { window.TruckwayShowToast && window.TruckwayShowToast('Erro ao calcular desvio — mantendo rota original.', 4000); } catch (e) {}
+            console.warn('[Rotta/Rota] Erro durante tentativa de reroute', err);
+            try { window.RottaShowToast && window.RottaShowToast('Erro ao calcular desvio — mantendo rota original.', 4000); } catch (e) {}
             throw err;
           }
         } else {
@@ -1442,7 +1442,7 @@
       });
       _instrucaoAtual = 0;
 
-      window.TruckwayEstado = {
+      window.RottaEstado = {
         rotaGeoJSON: rotaFinal,
         rotaOriginalGeoJSON: rotaOriginal,
         resumo,
@@ -1455,9 +1455,9 @@
       };
 
       try {
-        window.dispatchEvent(new CustomEvent('truckway:rota:changed', {
+        window.dispatchEvent(new CustomEvent('rotta:rota:changed', {
           detail: {
-            estado: window.TruckwayEstado,
+            estado: window.RottaEstado,
             preservarViewport,
             motivo: preservarViewport ? 'bloqueios' : 'calculo',
           },
@@ -1468,7 +1468,7 @@
       _mostrarResultado(resumo);
       _setBotao('idle');
 
-      window.TruckwayRecalcularRota = async (novaPosicao) => {
+      window.RottaRecalcularRota = async (novaPosicao) => {
         if (!novaPosicao) return;
         _origemCoords = { lat: novaPosicao.lat, lon: novaPosicao.lon, nome: 'Posição atual' };
         await _onCalcular();
@@ -1493,7 +1493,7 @@
     }
 
     _modoNavegando = true;
-    window.TruckwayNavegando = true; // mapas.js usa isso para centralizar o mapa
+    window.RottaNavegando = true; // mapas.js usa isso para centralizar o mapa
     _instrucaoAtual = 0;
 
     // Atualiza botão iniciar -> parar
@@ -1514,11 +1514,11 @@
 
   function _pararNavegacao() {
     _modoNavegando = false;
-    window.TruckwayNavegando = false;
+    window.RottaNavegando = false;
     _esconderPainelNavegacao();
 
     // Desativa acompanhamento de posição ao parar
-    try { window.TruckwayFollowPosition = false; } catch (e) {}
+    try { window.RottaFollowPosition = false; } catch (e) {}
 
     // Restaura botão iniciar
     const btnNav = document.getElementById('btn-iniciar-nav');
@@ -1568,7 +1568,7 @@
     painel.hidden = false;
 
     // Preenche totais
-    const estado = window.TruckwayEstado;
+    const estado = window.RottaEstado;
     if (estado?.resumo) {
       document.getElementById('nav-dist-total').textContent  = Dados.formatarDistancia(estado.resumo.distance);
       document.getElementById('nav-tempo-total').textContent = Dados.formatarDuracao(estado.resumo.duration);
@@ -1735,8 +1735,8 @@
   // ══════════════════════════════════════════
 
   function _aplicarVeiculoAtivo(categoria) {
-    _veiculoAtivo = window.TruckwayVeiculos?.normalizar?.(categoria) || categoria || 'toco_2e';
-    const dadosVeiculo = window.TruckwayVeiculos?.dados?.(_veiculoAtivo);
+    _veiculoAtivo = window.RottaVeiculos?.normalizar?.(categoria) || categoria || 'toco_2e';
+    const dadosVeiculo = window.RottaVeiculos?.dados?.(_veiculoAtivo);
     if (dadosVeiculo) _dimAtual = { ...dadosVeiculo };
     document.querySelectorAll('.veiculo-chip').forEach((chip) => {
       chip.classList.toggle('veiculo-chip--ativo', chip.dataset.veiculo === _veiculoAtivo);
@@ -1753,23 +1753,23 @@
       opcoes.hidden = !opcoes.hidden;
       botaoExpandir.setAttribute('aria-expanded', String(!opcoes.hidden));
     });
-    _aplicarVeiculoAtivo(window.TruckwayVeiculos?.obter?.() || _veiculoAtivo);
+    _aplicarVeiculoAtivo(window.RottaVeiculos?.obter?.() || _veiculoAtivo);
     document.querySelectorAll('.veiculo-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const categoria = chip.dataset.veiculo || 'toco_2e';
-        if (window.TruckwayVeiculos) window.TruckwayVeiculos.definir(categoria);
+        if (window.RottaVeiculos) window.RottaVeiculos.definir(categoria);
         else _aplicarVeiculoAtivo(categoria);
         if (opcoes) opcoes.hidden = true;
         botaoExpandir?.setAttribute('aria-expanded', 'false');
       });
     });
-    void window.TruckwayVeiculos?.carregarDaConta?.().then(_aplicarVeiculoAtivo);
+    void window.RottaVeiculos?.carregarDaConta?.().then(_aplicarVeiculoAtivo);
   }
 
   function _atualizarResumoVeiculo() {
     const peso = Number(_dimAtual.peso).toLocaleString('pt-BR');
     const siglaPeso = Number(_dimAtual.eixos) >= 4 ? 'PBTC' : 'PBT';
-    const nome = window.TruckwayVeiculos?.rotulo?.(_veiculoAtivo) || 'Veículo';
+    const nome = window.RottaVeiculos?.rotulo?.(_veiculoAtivo) || 'Veículo';
     const restricoes = `${nome} · ${siglaPeso} ${peso} t · ${_dimAtual.altura} m alt. · ${_dimAtual.largura} m larg. · ${_dimAtual.comprimento} m comp.`;
     const resumo = document.getElementById('veiculo-restricoes');
     if (resumo) resumo.textContent = restricoes;
@@ -1978,7 +1978,7 @@
     document.getElementById('btn-nav-proximo')?.addEventListener('click', _avancarInstrucao);
 
     // Restaura estado anterior
-    const estado = window.TruckwayEstado;
+    const estado = window.RottaEstado;
     if (estado?.resumo) {
       if (estado.origemCoords) {
         _origemCoords = estado.origemCoords;
@@ -2001,7 +2001,7 @@
 
 
   // ─── Registro ───────────────────────────────────────────────────────
-  window.addEventListener('truckway:tema:changed', () => _aplicarTemaRota());
+  window.addEventListener('rotta:tema:changed', () => _aplicarTemaRota());
 
   if (window.Roteador) {
     window.Roteador.registrarHook('rota', _hookRota);

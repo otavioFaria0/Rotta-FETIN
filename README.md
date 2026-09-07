@@ -1,9 +1,9 @@
-# Truckway — README do Projeto
+# Rotta — README do Projeto
 ## teste read.me
 
 ## Visão geral
 
-O **Truckway** é um projeto da equipe para a **FETIN 2026**, com foco em caminhoneiros. A ideia é criar um site com aparência de aplicativo (PWA), que ajude na navegação com rotas mais seguras, pontos de apoio, balanças e avaliações feitas por outros motoristas.
+O **Rotta** é um projeto da equipe para a **FETIN 2026**, com foco em caminhoneiros. A ideia é criar um site com aparência de aplicativo (PWA), que ajude na navegação com rotas mais seguras, pontos de apoio, balanças e avaliações feitas por outros motoristas.
 
 A prioridade do projeto é construir um **MVP simples, funcional e bem organizado**, sem depender de frameworks neste primeiro momento.
 
@@ -13,7 +13,7 @@ A prioridade do projeto é construir um **MVP simples, funcional e bem organizad
 
 Nesta primeira versão, o projeto deve entregar:
 
-* uma **tela inicial** com identidade visual do Truckway;
+* uma **tela inicial** com identidade visual do Rotta;
 * uma área para **planejar rota**;
 * uma área de **mapa**;
 * uma seção de **pontos de apoio**;
@@ -42,7 +42,7 @@ As telas principais ficarão separadas dentro da pasta `paginas/`, e cada uma te
 ## Estrutura do projeto
 
 ```txt
-truckway/
+rotta/
 ├── index.html
 ├── manifest.json
 ├── service-worker.js
@@ -143,7 +143,7 @@ Imagens gerais, ilustrações e elementos visuais.
 
 #### `assets/logo/`
 
-Logo oficial do Truckway.
+Logo oficial do Rotta.
 
 ---
 
@@ -349,7 +349,7 @@ Essa divisão pode ser ajustada conforme o nível de cada integrante.
 
 ## Ideia principal do projeto
 
-O Truckway existe para ajudar caminhoneiros com:
+O Rotta existe para ajudar caminhoneiros com:
 
 * rotas mais seguras;
 * localização de apoio;

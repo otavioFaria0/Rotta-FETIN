@@ -22,7 +22,7 @@ function carregarCatalogo() {
     },
   };
   vm.runInNewContext(fs.readFileSync('js/veiculos.js', 'utf8'), contexto);
-  return { api: window.TruckwayVeiculos, eventos };
+  return { api: window.RottaVeiculos, eventos };
 }
 
 test('bloqueio dimensional de bitrem não desvia carreta nem caminhão menor', () => {
@@ -71,7 +71,7 @@ test('seleção do veículo é compartilhada por evento', () => {
   const { api, eventos } = carregarCatalogo();
   api.definir('trucado_3e', { persistirConta: false });
   assert.equal(api.obter(), 'trucado_3e');
-  assert.equal(eventos.at(-1).type, 'truckway:veiculo:changed');
+  assert.equal(eventos.at(-1).type, 'rotta:veiculo:changed');
   assert.equal(eventos.at(-1).detail.categoria, 'trucado_3e');
 });
 

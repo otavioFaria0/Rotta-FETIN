@@ -1,6 +1,6 @@
 // Catálogo e preferência de veículo compartilhados entre Mapa e Rota.
 (function () {
-  const CHAVE_LOCAL = 'truckway_veiculo_ativo';
+  const CHAVE_LOCAL = 'rotta_veiculo_ativo';
   const CATALOGO = Object.freeze({
     caminhao_3_4: Object.freeze({ rotulo: 'Caminhão leve (3/4)', resumo: '2 eixos · PBT ref. 8 t', ordem: 1, eixos: 2, peso: 8, altura: 3.6, largura: 2.3, comprimento: 8.0 }),
     toco_2e: Object.freeze({ rotulo: 'Toco', resumo: '2 eixos · PBT 16 t', ordem: 2, eixos: 2, peso: 16, altura: 4.4, largura: 2.6, comprimento: 14.0 }),
@@ -39,14 +39,14 @@
   }
 
   async function salvarNaConta(categoria) {
-    if (!window.TruckwaySupabase) return;
-    const { data, error: erroAuth } = await window.TruckwaySupabase.auth.getUser();
+    if (!window.RottaSupabase) return;
+    const { data, error: erroAuth } = await window.RottaSupabase.auth.getUser();
     if (erroAuth || !data.user) return;
-    const { error } = await window.TruckwaySupabase
+    const { error } = await window.RottaSupabase
       .from('perfis')
       .update({ veiculo_categoria: categoria })
       .eq('id', data.user.id);
-    if (error) console.warn('[Truckway/Veículo] Não foi possível salvar a preferência na conta:', error.message);
+    if (error) console.warn('[Rotta/Veículo] Não foi possível salvar a preferência na conta:', error.message);
   }
 
   function definir(categoria, { persistirConta = true, notificar = true } = {}) {
@@ -56,7 +56,7 @@
     try { localStorage.setItem(CHAVE_LOCAL, categoriaAtual); } catch (_) { /* armazenamento indisponível */ }
     if (persistirConta) void salvarNaConta(categoriaAtual);
     if (mudou && notificar) {
-      window.dispatchEvent(new CustomEvent('truckway:veiculo:changed', { detail: { categoria: categoriaAtual, dados: dados() } }));
+      window.dispatchEvent(new CustomEvent('rotta:veiculo:changed', { detail: { categoria: categoriaAtual, dados: dados() } }));
     }
     return categoriaAtual;
   }
@@ -64,7 +64,7 @@
   async function carregarDaConta() {
     if (carregamentoConta) return carregamentoConta;
     carregamentoConta = (async () => {
-      const usuario = await window.TruckwayAuth?.carregarUsuarioAtual?.();
+      const usuario = await window.RottaAuth?.carregarUsuarioAtual?.();
       if (usuario?.veiculoCategoria) {
         definir(normalizar(usuario.veiculoCategoria), { persistirConta: false });
       }
@@ -107,7 +107,7 @@
     return afetaNaturalmente(bloqueio, categoria);
   }
 
-  window.TruckwayVeiculos = Object.freeze({
+  window.RottaVeiculos = Object.freeze({
     catalogo: CATALOGO,
     normalizar,
     obter,

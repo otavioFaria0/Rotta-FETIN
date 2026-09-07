@@ -27,7 +27,7 @@ assert.match(schema, /criado_em timestamptz not null default now\(\)/);
 assert.match(schema, /create table if not exists public\.solicitacoes_remocao/);
 assert.match(schema, /create or replace function public\.decidir_solicitacao_remocao/);
 assert.match(schema, /Autor ou admin exclui bloqueio/);
-assert.match(schema, /admintruckway@gmail\.com/);
+assert.match(schema, /adminrotta@gmail\.com/);
 assert.match(schema, /from auth\.users/);
 assert.match(supabase, /rpc\("usuario_eh_admin"/);
 assert.match(mapas, /disableClickPropagation\(popup\)/);
@@ -59,8 +59,8 @@ assert.match(perfil, /Rodotrem — 9 eixos/);
 assert.match(perfilJs, /veiculoCategoria: campos\.veiculoCategoria\.value/);
 
 assert.match(mapas, /Solicitar remoção/);
-assert.match(mapas, /TruckwayCriarPopupBloqueio/);
-assert.match(rota, /TruckwayCriarPopupBloqueio/);
+assert.match(mapas, /RottaCriarPopupBloqueio/);
+assert.match(rota, /RottaCriarPopupBloqueio/);
 assert.match(notificacoes, /Aprovar remoção/);
 assert.match(notificacoes, /RAIO_BLOQUEIO_PROXIMO_METROS = 50000/);
 assert.match(notificacoes, /Ver no mapa/);
@@ -68,7 +68,7 @@ assert.match(notificacoes, /notificacao-item__fechar/);
 assert.match(notificacoes, /CHAVE_DESCARTADAS/);
 assert.match(notificacoes, /bloqueio\.criado_por === contextoAtual\.usuario\.id/);
 assert.match(notificacoes, /notificacoes-bloqueios-proximos/);
-assert.match(mapas, /TruckwayMostrarBloqueioNoMapa/);
+assert.match(mapas, /RottaMostrarBloqueioNoMapa/);
 assert.match(index, /js\/notificacoes\.js/);
 assert.doesNotMatch(index, /Exemplo: um bloqueio/);
 

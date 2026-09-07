@@ -15,7 +15,7 @@ global.document = {
 };
 
 global.window = {
-  TruckwayAuth: {
+  RottaAuth: {
     obterUsuarioAtual() { return null; },
     async carregarUsuarioAtual() { return { nome: "  Ana Maria da Silva  " }; },
   },
@@ -30,7 +30,7 @@ vm.runInThisContext(fs.readFileSync("js/paginas/inicio.js", "utf8"), {
   await new Promise((resolve) => setImmediate(resolve));
   assert.match(saudacao.textContent, /^(Bom dia|Boa tarde|Boa noite), Ana$/);
 
-  window.TruckwayAuth = {
+  window.RottaAuth = {
     obterUsuarioAtual() { return null; },
     async carregarUsuarioAtual() { return null; },
   };

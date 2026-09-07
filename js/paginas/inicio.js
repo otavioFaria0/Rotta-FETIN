@@ -5,7 +5,7 @@ function _obterPrimeiroNomeDoPerfil(nome) {
 
 async function _atualizarSaudacaoComPerfil(periodo, elemento) {
   try {
-    const auth = window.TruckwayAuth;
+    const auth = window.RottaAuth;
     let usuario = auth?.obterUsuarioAtual?.() || null;
     if (!usuario && typeof auth?.carregarUsuarioAtual === "function") {
       usuario = await auth.carregarUsuarioAtual();
@@ -24,9 +24,9 @@ function iniciarInicio() {
   if (typeof Dados === "undefined") return;
 
   const POSICAO_PADRAO = { lat: -22.2568, lon: -45.7036 };
-  const CHAVE_CONFIRMACOES_BALANCA = "truckway_confirmacoes_balanca";
+  const CHAVE_CONFIRMACOES_BALANCA = "rotta_confirmacoes_balanca";
   const rotulosTipo = { posto: "Posto", restaurante: "Restaurante", pousada: "Hospedagem" };
-  let posicao = window.TruckwayPosicaoAtual || POSICAO_PADRAO;
+  let posicao = window.RottaPosicaoAtual || POSICAO_PADRAO;
   const confirmacoesBalanca = new Map();
   let atualizarCarrosseis = () => {};
 
@@ -44,12 +44,12 @@ function iniciarInicio() {
   }
 
   function abrirMapa(ponto) {
-    try { sessionStorage.setItem("truckway_mapa_ponto", JSON.stringify(ponto)); } catch (_) { /* storage indisponível */ }
+    try { sessionStorage.setItem("rotta_mapa_ponto", JSON.stringify(ponto)); } catch (_) { /* storage indisponível */ }
     window.Roteador?.ir("mapa");
   }
 
   function abrirAvaliacao(ponto) {
-    try { sessionStorage.setItem("truckway_avaliar_ponto", ponto.id); } catch (_) { /* storage indisponível */ }
+    try { sessionStorage.setItem("rotta_avaliar_ponto", ponto.id); } catch (_) { /* storage indisponível */ }
     window.Roteador?.ir("avaliacoes");
   }
 
@@ -150,7 +150,7 @@ function iniciarInicio() {
         salvarConfirmacoesLocais();
         renderizarListas();
         fechar();
-        window.TruckwayShowToast?.(window.ConfirmacoesBalancaDB ? "Status compartilhado com a comunidade." : "Status confirmado neste aparelho.");
+        window.RottaShowToast?.(window.ConfirmacoesBalancaDB ? "Status compartilhado com a comunidade." : "Status confirmado neste aparelho.");
       } catch (erro) {
         sobreposicao.querySelectorAll("button").forEach((item) => { item.disabled = false; });
         if (feedback) {
@@ -251,7 +251,7 @@ function iniciarInicio() {
 
   document.querySelectorAll("[data-inicio-abrir]").forEach((botao) => botao.addEventListener("click", () => window.Roteador?.ir(botao.dataset.inicioAbrir)));
   document.querySelectorAll("[data-inicio-tipo]").forEach((botao) => botao.addEventListener("click", () => {
-    try { sessionStorage.setItem("truckway_apoio_tipo", botao.dataset.inicioTipo); } catch (_) { /* storage indisponível */ }
+    try { sessionStorage.setItem("rotta_apoio_tipo", botao.dataset.inicioTipo); } catch (_) { /* storage indisponível */ }
     window.Roteador?.ir("apoio");
   }));
 

@@ -2,12 +2,12 @@
 (function () {
   let usuarioAtual = null;
 
-  function erroConfiguracao() { return window.TruckwaySupabaseErro || "Não foi possível iniciar a conexão com o Supabase."; }
+  function erroConfiguracao() { return window.RottaSupabaseErro || "Não foi possível iniciar a conexão com o Supabase."; }
   function mensagemErro(erro, padrao) { return erro?.message || padrao; }
 
   function obterIniciais(nome) {
     const partes = String(nome || "Motorista").trim().split(/\s+/).filter(Boolean);
-    if (!partes.length) return "TW";
+    if (!partes.length) return "RT";
     if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
     return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
   }
@@ -42,38 +42,38 @@
   }
 
   async function carregarUsuarioAtual() {
-    if (!window.TruckwaySupabase) return null;
-    const { data: dadosUsuario, error: erroUsuario } = await window.TruckwaySupabase.auth.getUser();
+    if (!window.RottaSupabase) return null;
+    const { data: dadosUsuario, error: erroUsuario } = await window.RottaSupabase.auth.getUser();
     if (erroUsuario || !dadosUsuario.user) { usuarioAtual = null; return null; }
-    const { data: perfil, error: erroPerfil } = await window.TruckwaySupabase.from("perfis").select("*").eq("id", dadosUsuario.user.id).single();
+    const { data: perfil, error: erroPerfil } = await window.RottaSupabase.from("perfis").select("*").eq("id", dadosUsuario.user.id).single();
     if (erroPerfil) console.warn("Não foi possível carregar o perfil:", erroPerfil.message);
     usuarioAtual = converterPerfil(dadosUsuario.user, perfil);
     return usuarioAtual;
   }
 
   async function entrar(email, senha) {
-    if (!window.TruckwaySupabase) return { ok: false, mensagem: erroConfiguracao() };
-    const { error } = await window.TruckwaySupabase.auth.signInWithPassword({ email: String(email || "").trim(), password: String(senha || "") });
+    if (!window.RottaSupabase) return { ok: false, mensagem: erroConfiguracao() };
+    const { error } = await window.RottaSupabase.auth.signInWithPassword({ email: String(email || "").trim(), password: String(senha || "") });
     if (error) return { ok: false, mensagem: mensagemErro(error, "E-mail ou senha incorretos.") };
     return { ok: true, usuario: await carregarUsuarioAtual() };
   }
 
   async function cadastrar(dados) {
-    if (!window.TruckwaySupabase) return { ok: false, mensagem: erroConfiguracao() };
+    if (!window.RottaSupabase) return { ok: false, mensagem: erroConfiguracao() };
     const nome = String(dados.nome || "").trim();
     const usuario = String(dados.usuario || "").trim();
     const email = String(dados.email || "").trim();
     const senha = String(dados.senha || "");
     if (!nome || !usuario || !email || !senha) return { ok: false, mensagem: "Preencha todos os campos obrigatórios." };
     if (senha.length < 6) return { ok: false, mensagem: "A senha precisa ter pelo menos 6 caracteres." };
-    const { data, error } = await window.TruckwaySupabase.auth.signUp({ email, password: senha, options: { data: { nome, usuario } } });
+    const { data, error } = await window.RottaSupabase.auth.signUp({ email, password: senha, options: { data: { nome, usuario } } });
     if (error) return { ok: false, mensagem: mensagemErro(error, "Não foi possível criar a conta.") };
     if (!data.session) return { ok: true, precisaConfirmarEmail: true };
     return { ok: true, usuario: await carregarUsuarioAtual() };
   }
 
   async function atualizarUsuario(id, dados) {
-    if (!window.TruckwaySupabase) return { ok: false, mensagem: erroConfiguracao() };
+    if (!window.RottaSupabase) return { ok: false, mensagem: erroConfiguracao() };
     const user = await carregarUsuarioAtual();
     if (!user || user.id !== id) return { ok: false, mensagem: "Sua sessão expirou. Entre novamente." };
     const veiculoCategoria = normalizarCategoriaVeiculo(dados.veiculoCategoria);
@@ -85,7 +85,7 @@
       bio: String(dados.bio || "").trim(), foto: String(dados.foto || ""),
     };
     if (!camposPerfil.nome || !camposPerfil.usuario) return { ok: false, mensagem: "Nome e usuário são obrigatórios." };
-    const { error: erroPerfil } = await window.TruckwaySupabase.from("perfis").update(camposPerfil).eq("id", user.id);
+    const { error: erroPerfil } = await window.RottaSupabase.from("perfis").update(camposPerfil).eq("id", user.id);
     if (erroPerfil) return { ok: false, mensagem: mensagemErro(erroPerfil, "Não foi possível atualizar o perfil.") };
 
     const alteracoesAuth = { data: { nome: camposPerfil.nome, usuario: camposPerfil.usuario } };
@@ -96,14 +96,14 @@
     if (novaSenha) {
       alteracoesAuth.password = novaSenha;
     }
-    const { error: erroAuth } = await window.TruckwaySupabase.auth.updateUser(alteracoesAuth);
+    const { error: erroAuth } = await window.RottaSupabase.auth.updateUser(alteracoesAuth);
     if (erroAuth) return { ok: false, mensagem: mensagemErro(erroAuth, "Perfil salvo, mas não foi possível atualizar os dados de acesso.") };
     return { ok: true, usuario: await carregarUsuarioAtual() };
   }
 
   async function sair() {
     usuarioAtual = null;
-    if (window.TruckwaySupabase) await window.TruckwaySupabase.auth.signOut();
+    if (window.RottaSupabase) await window.RottaSupabase.auth.signOut();
   }
 
   async function exigirLogin() {
@@ -122,7 +122,7 @@
     const logoutBtn = document.getElementById("logoutBtn");
     if (!avatar || !nome || !status) return;
     if (!usuario) {
-      avatar.replaceChildren(); avatar.textContent = "TW"; nome.textContent = "Visitante"; status.textContent = "Entrar";
+      avatar.replaceChildren(); avatar.textContent = "RT"; nome.textContent = "Visitante"; status.textContent = "Entrar";
       if (linkPerfil) linkPerfil.style.display = "none";
       if (linkLogin) linkLogin.style.display = "";
       if (logoutBtn) logoutBtn.style.display = "none";
@@ -144,6 +144,6 @@
     if (logoutBtn) logoutBtn.style.display = "";
   }
 
-  window.TruckwayAuth = { entrar, cadastrar, sair, obterUsuarioAtual: () => usuarioAtual, carregarUsuarioAtual, atualizarUsuario, obterIniciais, exigirLogin, sincronizarCabecalho };
+  window.RottaAuth = { entrar, cadastrar, sair, obterUsuarioAtual: () => usuarioAtual, carregarUsuarioAtual, atualizarUsuario, obterIniciais, exigirLogin, sincronizarCabecalho };
   document.addEventListener("DOMContentLoaded", () => { void sincronizarCabecalho(); });
 })();

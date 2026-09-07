@@ -1,5 +1,5 @@
 (function () {
-  const CHAVE_STORAGE = "truckway_avaliacoes";
+  const CHAVE_STORAGE = "rotta_avaliacoes";
   const rotulosTipo = { posto: "Posto", restaurante: "Restaurante", pousada: "Pousada", balanca: "Balança" };
   const textosNota = ["", "Muito ruim", "Ruim", "Regular", "Bom", "Excelente"];
 
@@ -63,7 +63,7 @@
   }
 
   function abrirNoMapa(local) {
-    try { sessionStorage.setItem("truckway_mapa_ponto", JSON.stringify(local)); } catch (_) { /* storage indisponível */ }
+    try { sessionStorage.setItem("rotta_mapa_ponto", JSON.stringify(local)); } catch (_) { /* storage indisponível */ }
     window.Roteador?.ir("mapa");
   }
 
@@ -144,7 +144,7 @@
           <article class="avaliacao-card" data-avaliacao-id="${escaparHtml(item.id)}" data-origem="${escaparHtml(item.origem)}">
             <div class="avaliacao-card__topo"><div class="avaliacao-card__local"><strong>${escaparHtml(item.local)}</strong><span class="avaliacao-card__meta">${rotulosTipo[item.tipo] || "Apoio"}${item.rodovia ? ` · ${escaparHtml(item.rodovia)}` : ""}</span></div><span class="avaliacao-card__nota" aria-label="${item.nota} de 5 estrelas">${estrelas}</span></div>
             <p class="avaliacao-card__comentario">${escaparHtml(item.comentario)}</p>
-            <div class="avaliacao-card__rodape"><span class="avaliacao-card__autor"><strong>${escaparHtml(item.motorista || "Motorista Truckway")}</strong> · ${formatarData(item.criadoEm)} ${item.origem === "simulada" ? '<span class="avaliacao-card__simulada">Exemplo</span>' : ""}</span><span class="avaliacao-card__acoes">${local ? '<button type="button" data-avaliacao-acao="mapa">Mapa</button>' : ""}${item.proprio ? '<button type="button" class="avaliacao-card__excluir" data-avaliacao-acao="excluir">Excluir</button>' : ""}</span></div>
+            <div class="avaliacao-card__rodape"><span class="avaliacao-card__autor"><strong>${escaparHtml(item.motorista || "Motorista Rotta")}</strong> · ${formatarData(item.criadoEm)} ${item.origem === "simulada" ? '<span class="avaliacao-card__simulada">Exemplo</span>' : ""}</span><span class="avaliacao-card__acoes">${local ? '<button type="button" data-avaliacao-acao="mapa">Mapa</button>' : ""}${item.proprio ? '<button type="button" class="avaliacao-card__excluir" data-avaliacao-acao="excluir">Excluir</button>' : ""}</span></div>
           </article>`;
       }).join("");
       listaEl.querySelectorAll("[data-avaliacao-acao='mapa']").forEach((botao) => {
@@ -235,12 +235,12 @@
     selecionarNota(0);
     renderizar();
     try {
-      const pendente = sessionStorage.getItem("truckway_avaliar_ponto");
+      const pendente = sessionStorage.getItem("rotta_avaliar_ponto");
       if (pendente && locaisPorId.has(pendente)) { seletorPonto.value = pendente; mostrarLocal(); }
-      sessionStorage.removeItem("truckway_avaliar_ponto");
+      sessionStorage.removeItem("rotta_avaliar_ponto");
     } catch (_) { /* storage indisponível */ }
 
-    usuario = await window.TruckwayAuth?.carregarUsuarioAtual?.();
+    usuario = await window.RottaAuth?.carregarUsuarioAtual?.();
     if (usuario) identidade.textContent = `Você está avaliando como ${usuario.nome}.`;
     else if (window.AvaliacoesDB) identidade.innerHTML = 'Para publicar na comunidade, <a href="paginas/login.html"><strong>entre na sua conta</strong></a>.';
     else identidade.textContent = "Sem conexão com o banco: novas avaliações ficarão somente neste aparelho.";

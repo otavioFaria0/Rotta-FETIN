@@ -1,5 +1,5 @@
 // ============================================================
-//  dados.js — Truckway
+//  dados.js — Rotta
 //  Dados simulados do MVP: postos de apoio e balanças.
 //  Em produção, estes dados viriam de uma API ou banco de dados.
 //  Também exporta funções utilitárias usadas em todo o projeto.

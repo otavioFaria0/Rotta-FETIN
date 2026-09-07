@@ -6,15 +6,15 @@
   const key = String(config.SUPABASE_PUBLISHABLE_KEY || "").trim();
 
   if (!window.supabase?.createClient || !url || !key) {
-    window.TruckwaySupabase = null;
-    window.TruckwaySupabaseErro = "Supabase não configurado. Preencha SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY em js/config.js.";
+    window.RottaSupabase = null;
+    window.RottaSupabaseErro = "Supabase não configurado. Preencha SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY em js/config.js.";
     return;
   }
 
-  window.TruckwaySupabase = window.supabase.createClient(url, key, {
+  window.RottaSupabase = window.supabase.createClient(url, key, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
-  window.TruckwaySupabaseErro = null;
+  window.RottaSupabaseErro = null;
 
   const CAUSAS_BLOQUEIO = Object.freeze({
     rua_estreita: "Rua estreita",
@@ -31,7 +31,7 @@
     restricao_caminhoes: "Restrição para caminhões",
     outro: "Outro impedimento",
   });
-  window.TruckwayCausasBloqueio = CAUSAS_BLOQUEIO;
+  window.RottaCausasBloqueio = CAUSAS_BLOQUEIO;
   const CATEGORIAS_VEICULO = new Set([
     "caminhao_3_4", "toco_2e", "trucado_3e", "carreta_4e",
     "carreta_5e", "carreta_6e", "bitrem_7e", "rodotrem_9e",
@@ -45,7 +45,7 @@
     const adminPeloPerfil = normalizarPerfilAdmin(usuario?.perfil);
     if (!usuario?.id) return adminPeloPerfil;
 
-    const { data, error } = await window.TruckwaySupabase
+    const { data, error } = await window.RottaSupabase
       .rpc("usuario_eh_admin", { usuario_id: usuario.id });
     // Mantém compatibilidade enquanto a nova versão do schema ainda não foi
     // executada, sem retirar o acesso de perfis que já eram administradores.
@@ -86,15 +86,15 @@
   }
 
   async function obterContextoUsuario() {
-    const usuario = await window.TruckwayAuth?.carregarUsuarioAtual?.();
+    const usuario = await window.RottaAuth?.carregarUsuarioAtual?.();
     if (usuario) {
       const admin = await verificarAdminNoBanco(usuario);
       return { usuario, autenticado: true, admin };
     }
 
-    const { data, error } = await window.TruckwaySupabase.auth.getUser();
+    const { data, error } = await window.RottaSupabase.auth.getUser();
     if (error || !data.user) return { usuario: null, autenticado: false, admin: false };
-    const { data: perfil } = await window.TruckwaySupabase
+    const { data: perfil } = await window.RottaSupabase
       .from("perfis").select("id, nome, usuario, perfil").eq("id", data.user.id).maybeSingle();
     const usuarioBasico = perfil || { id: data.user.id, nome: "Usuário", usuario: data.user.email?.split("@")[0] || "" };
     const admin = await verificarAdminNoBanco(usuarioBasico);
@@ -103,7 +103,7 @@
 
   window.BloqueiosDB = {
     async listar() {
-      let { data, error } = await window.TruckwaySupabase
+      let { data, error } = await window.RottaSupabase
         .from("bloqueios")
         .select("id, geometry, properties, criado_por, autor_nome, autor_usuario, causa, observacao, veiculo_categoria, criado_em, atualizado_em")
         .eq("ativo", true)
@@ -111,7 +111,7 @@
       // Compatibilidade com a versão que já possuía autoria e causa, mas ainda
       // não registrava a categoria do veículo.
       if (error && /veiculo_categoria/i.test(error.message || "")) {
-        const anterior = await window.TruckwaySupabase
+        const anterior = await window.RottaSupabase
           .from("bloqueios")
           .select("id, geometry, properties, criado_por, autor_nome, autor_usuario, causa, observacao, criado_em, atualizado_em")
           .eq("ativo", true)
@@ -122,7 +122,7 @@
       // a execução da migração. Escritas novas não usam fallback: exigem o
       // schema completo para nunca perder causa ou autoria.
       if (error?.code === "42703" || /column .* does not exist/i.test(error?.message || "")) {
-        const legado = await window.TruckwaySupabase
+        const legado = await window.RottaSupabase
           .from("bloqueios")
           .select("id, geometry, properties, criado_por, criado_em, atualizado_em")
           .eq("ativo", true)
@@ -132,11 +132,11 @@
       if (error) throw error;
       let ignorados = new Set();
       let ativados = new Set();
-      const { data: sessao } = await window.TruckwaySupabase.auth.getUser();
+      const { data: sessao } = await window.RottaSupabase.auth.getUser();
       if (sessao.user) {
         const [respostaIgnorados, respostaAtivados] = await Promise.all([
-          window.TruckwaySupabase.from("bloqueios_ignorados").select("bloqueio_id").eq("ignorado_por", sessao.user.id),
-          window.TruckwaySupabase.from("bloqueios_ativados").select("bloqueio_id").eq("ativado_por", sessao.user.id),
+          window.RottaSupabase.from("bloqueios_ignorados").select("bloqueio_id").eq("ignorado_por", sessao.user.id),
+          window.RottaSupabase.from("bloqueios_ativados").select("bloqueio_id").eq("ativado_por", sessao.user.id),
         ]);
         if (!respostaIgnorados.error) {
           ignorados = new Set((respostaIgnorados.data || []).map((item) => String(item.bloqueio_id)));
@@ -153,7 +153,7 @@
     },
 
     async adicionar(feature) {
-      const { data: sessao, error: erroSessao } = await window.TruckwaySupabase.auth.getUser();
+      const { data: sessao, error: erroSessao } = await window.RottaSupabase.auth.getUser();
       if (erroSessao) throw erroSessao;
       if (!sessao.user) throw new Error("Faça login para cadastrar um bloqueio.");
 
@@ -164,7 +164,7 @@
       if (!CATEGORIAS_VEICULO.has(veiculoCategoria)) throw new Error("Selecione a categoria do veículo que encontrou o bloqueio.");
       if (observacao.length > 300) throw new Error("A observação pode ter no máximo 300 caracteres.");
 
-      const { data, error } = await window.TruckwaySupabase
+      const { data, error } = await window.RottaSupabase
         .from("bloqueios")
         .insert({
           geometry: feature.geometry,
@@ -181,7 +181,7 @@
     },
 
     async remover(id) {
-      const { data, error } = await window.TruckwaySupabase
+      const { data, error } = await window.RottaSupabase
         .from("bloqueios")
         .delete()
         .eq("id", id)
@@ -194,12 +194,12 @@
     },
 
     async definirPreferencia(id, preferencia) {
-      const { data: sessao, error: erroSessao } = await window.TruckwaySupabase.auth.getUser();
+      const { data: sessao, error: erroSessao } = await window.RottaSupabase.auth.getUser();
       if (erroSessao) throw erroSessao;
       if (!sessao.user) throw new Error("Faça login para alterar este bloqueio nas suas rotas.");
       const valor = String(preferencia || "padrao").trim().toLowerCase();
       if (!["padrao", "ignorado", "ativado"].includes(valor)) throw new Error("Preferência de bloqueio inválida.");
-      const { error } = await window.TruckwaySupabase.rpc("definir_preferencia_bloqueio", {
+      const { error } = await window.RottaSupabase.rpc("definir_preferencia_bloqueio", {
         alvo_bloqueio_id: id,
         nova_preferencia: valor,
       });
@@ -216,14 +216,14 @@
     },
 
     assinarAoVivo(aoMudar, nomeCanal = "bloqueios-publicos") {
-      return window.TruckwaySupabase
+      return window.RottaSupabase
         .channel(nomeCanal)
         .on("postgres_changes", { event: "*", schema: "public", table: "bloqueios" }, (evento) => aoMudar(evento))
         .subscribe();
     },
 
     assinarPreferencias(aoMudar) {
-      return window.TruckwaySupabase
+      return window.RottaSupabase
         .channel("preferencias-bloqueios-usuario")
         .on("postgres_changes", { event: "*", schema: "public", table: "bloqueios_ignorados" }, aoMudar)
         .on("postgres_changes", { event: "*", schema: "public", table: "bloqueios_ativados" }, aoMudar)
@@ -254,7 +254,7 @@
       if (texto.length < 10) throw new Error("Explique o motivo usando pelo menos 10 caracteres.");
       if (texto.length > 500) throw new Error("O motivo pode ter no máximo 500 caracteres.");
 
-      const { data, error } = await window.TruckwaySupabase
+      const { data, error } = await window.RottaSupabase
         .from("solicitacoes_remocao")
         .insert({ bloqueio_id: bloqueioId, solicitado_por: contexto.usuario.id, motivo: texto })
         .select("id, status, criado_em")
@@ -266,7 +266,7 @@
     async listarPendentes() {
       const contexto = await obterContextoUsuario();
       if (!contexto.admin) return [];
-      const { data, error } = await window.TruckwaySupabase
+      const { data, error } = await window.RottaSupabase
         .from("solicitacoes_remocao")
         .select("id, bloqueio_id, solicitante_nome, solicitante_usuario, bloqueio_causa, bloqueio_autor_usuario, motivo, criado_em")
         .eq("status", "pendente")
@@ -276,7 +276,7 @@
     },
 
     async decidir(id, aprovar, resposta = "") {
-      const { data, error } = await window.TruckwaySupabase.rpc("decidir_solicitacao_remocao", {
+      const { data, error } = await window.RottaSupabase.rpc("decidir_solicitacao_remocao", {
         solicitacao_id: id,
         aprovar: Boolean(aprovar),
         resposta: String(resposta || "").trim(),
@@ -286,7 +286,7 @@
     },
 
     assinarAoVivo(aoMudar) {
-      return window.TruckwaySupabase
+      return window.RottaSupabase
         .channel("solicitacoes-remocao-admin")
         .on("postgres_changes", { event: "*", schema: "public", table: "solicitacoes_remocao" }, aoMudar)
         .subscribe();
@@ -296,7 +296,7 @@
   window.ConfirmacoesBalancaDB = {
     async listarRecentes() {
       const limite = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const { data, error } = await window.TruckwaySupabase
+      const { data, error } = await window.RottaSupabase
         .from("confirmacoes_balanca")
         .select("balanca_id, operando, confirmado_em")
         .gte("confirmado_em", limite)
@@ -310,14 +310,14 @@
     },
 
     async salvar(balancaId, operando) {
-      const { data: sessao, error: erroSessao } = await window.TruckwaySupabase.auth.getUser();
+      const { data: sessao, error: erroSessao } = await window.RottaSupabase.auth.getUser();
       if (erroSessao) throw erroSessao;
       if (!sessao?.user) {
         const erro = new Error("Entre na sua conta para confirmar o status da balança.");
         erro.code = "AUTH_REQUIRED";
         throw erro;
       }
-      const { data, error } = await window.TruckwaySupabase
+      const { data, error } = await window.RottaSupabase
         .from("confirmacoes_balanca")
         .upsert({
           balanca_id: String(balancaId),
@@ -334,8 +334,8 @@
 
   window.AvaliacoesDB = {
     async listar() {
-      const { data: sessao } = await window.TruckwaySupabase.auth.getUser();
-      const { data, error } = await window.TruckwaySupabase
+      const { data: sessao } = await window.RottaSupabase.auth.getUser();
+      const { data, error } = await window.RottaSupabase
         .from("avaliacoes")
         .select("id, ponto_id, local_nome, tipo, rodovia, nota, comentario, criado_por, autor_nome, criado_em, atualizado_em")
         .order("atualizado_em", { ascending: false });
@@ -356,14 +356,14 @@
     },
 
     async salvar(avaliacao) {
-      const { data: sessao, error: erroSessao } = await window.TruckwaySupabase.auth.getUser();
+      const { data: sessao, error: erroSessao } = await window.RottaSupabase.auth.getUser();
       if (erroSessao) throw erroSessao;
       if (!sessao?.user) {
         const erro = new Error("Entre na sua conta para publicar uma avaliação.");
         erro.code = "AUTH_REQUIRED";
         throw erro;
       }
-      const { data, error } = await window.TruckwaySupabase
+      const { data, error } = await window.RottaSupabase
         .from("avaliacoes")
         .upsert({
           ponto_id: avaliacao.pontoId,
@@ -386,7 +386,7 @@
     },
 
     async remover(id) {
-      const { data, error } = await window.TruckwaySupabase.from("avaliacoes").delete().eq("id", id).select("id");
+      const { data, error } = await window.RottaSupabase.from("avaliacoes").delete().eq("id", id).select("id");
       if (error) throw new Error(mensagemErroBanco(error, "Não foi possível excluir a avaliação."));
       if (!data?.length) throw new Error("A avaliação não foi excluída. Verifique sua conta.");
       return true;

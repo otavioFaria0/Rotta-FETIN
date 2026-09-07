@@ -24,7 +24,7 @@ form?.addEventListener("submit", async function (evento) {
         return;
     }
 
-    const resultado = await window.TruckwayAuth.entrar(usuarioDigitado, senhaDigitada);
+    const resultado = await window.RottaAuth.entrar(usuarioDigitado, senhaDigitada);
 
     if (!resultado.ok) {
         feedback.textContent = resultado.mensagem;

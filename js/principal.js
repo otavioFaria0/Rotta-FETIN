@@ -1,6 +1,6 @@
 // Tema único: preserva a chave existente do Mapa e da Rota.
 (function () {
-  const CHAVE_TEMA = 'truckway_tema_mapa';
+  const CHAVE_TEMA = 'rotta_tema_mapa';
   const CHAVE_LEGADA = 'Tema';
 
   function lerModoEscuro() {
@@ -33,7 +33,7 @@
     document.body?.classList.toggle('dark-mode', modoEscuro);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', modoEscuro ? '#0f172a' : '#0c61eb');
     atualizarBotoes(modoEscuro);
-    if (notificar) window.dispatchEvent(new CustomEvent('truckway:tema:changed', { detail: { escuro: modoEscuro } }));
+    if (notificar) window.dispatchEvent(new CustomEvent('rotta:tema:changed', { detail: { escuro: modoEscuro } }));
   }
 
   function definirTema(escuro) {
@@ -47,7 +47,7 @@
 
   function alternarTema() { definirTema(!lerModoEscuro()); }
 
-  window.TruckwayTema = { modoEscuro: lerModoEscuro, aplicar: aplicarTema, definir: definirTema, alternar: alternarTema };
+  window.RottaTema = { modoEscuro: lerModoEscuro, aplicar: aplicarTema, definir: definirTema, alternar: alternarTema };
   window.alternarTema = alternarTema;
   aplicarTema(lerModoEscuro(), false);
 

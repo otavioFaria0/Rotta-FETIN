@@ -1,5 +1,5 @@
 // ============================================================
-//  config.js — Truckway
+//  config.js — Rotta
 //  Ponto único de configuração da aplicação.
 //  Coloque aqui suas chaves de API e parâmetros globais.
 // ============================================================

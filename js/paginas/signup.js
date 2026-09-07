@@ -25,7 +25,7 @@ form?.addEventListener("submit", async function (evento) {
         return;
     }
 
-    const resultado = await window.TruckwayAuth.cadastrar({
+    const resultado = await window.RottaAuth.cadastrar({
         nome: nome.value,
         usuario: usuario.value,
         email: email.value,

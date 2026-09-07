@@ -1,8 +1,8 @@
 // Notificações de bloqueios próximos e pedidos de remoção no sino do cabeçalho.
 (function () {
   const RAIO_BLOQUEIO_PROXIMO_METROS = 50000;
-  const CHAVE_PROXIMAS = 'truckway_notificacoes_bloqueios_proximos';
-  const CHAVE_DESCARTADAS = 'truckway_notificacoes_descartadas';
+  const CHAVE_PROXIMAS = 'rotta_notificacoes_bloqueios_proximos';
+  const CHAVE_DESCARTADAS = 'rotta_notificacoes_descartadas';
   let canalPedidos = null, canalBloqueios = null, carregando = false, contextoAtual = null, posicaoAtual = null;
   let notificacoesProximas = carregarProximas();
 
@@ -32,7 +32,7 @@
     const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'notificacao-item__ver'; botao.textContent = 'Ver no mapa';
     botao.addEventListener('click', async () => {
       botao.disabled = true;
-      const exibido = await window.TruckwayMostrarBloqueioNoMapa?.(id);
+      const exibido = await window.RottaMostrarBloqueioNoMapa?.(id);
       botao.disabled = false;
       if (!exibido) window.alert('Esse bloqueio não está mais disponível no mapa.');
     });
@@ -60,7 +60,7 @@
     const icone = document.createElement('span'); icone.className = 'notificacao-item__icone'; icone.textContent = '🛣️';
     const corpo = document.createElement('div'); corpo.className = 'notificacao-item__corpo';
     const titulo = document.createElement('strong'); titulo.textContent = `Pedido de @${pedido.solicitante_usuario || 'desconhecido'}`;
-    const resumo = document.createElement('p'); const causa = window.TruckwayCausasBloqueio?.[pedido.bloqueio_causa] || 'Outro impedimento'; resumo.textContent = `${causa}, cadastrado por @${pedido.bloqueio_autor_usuario || 'desconhecido'}.`;
+    const resumo = document.createElement('p'); const causa = window.RottaCausasBloqueio?.[pedido.bloqueio_causa] || 'Outro impedimento'; resumo.textContent = `${causa}, cadastrado por @${pedido.bloqueio_autor_usuario || 'desconhecido'}.`;
     const motivo = document.createElement('blockquote'); motivo.textContent = pedido.motivo;
     const data = document.createElement('time'); data.dateTime = pedido.criado_em || ''; data.textContent = formatarData(pedido.criado_em);
     const feedback = document.createElement('span'); feedback.className = 'notificacao-item__feedback'; feedback.setAttribute('aria-live', 'polite');
@@ -94,9 +94,9 @@
     if (!bloqueio?.id || !centro || bloqueio.criado_por === contextoAtual.usuario.id) return;
     const distancia = distanciaMetros(posicaoAtual, { lon: centro[0], lat: centro[1] });
     if (distancia > RAIO_BLOQUEIO_PROXIMO_METROS || notificacoesProximas.some((item) => item.bloqueioId === bloqueio.id && item.usuarioId === contextoAtual.usuario.id)) return;
-    const aviso = { bloqueioId: bloqueio.id, usuarioId: contextoAtual.usuario.id, causa: window.TruckwayCausasBloqueio?.[bloqueio.causa] || 'Novo bloqueio', distanciaKm: distancia / 1000, criadoEm: bloqueio.criado_em || new Date().toISOString() };
+    const aviso = { bloqueioId: bloqueio.id, usuarioId: contextoAtual.usuario.id, causa: window.RottaCausasBloqueio?.[bloqueio.causa] || 'Novo bloqueio', distanciaKm: distancia / 1000, criadoEm: bloqueio.criado_em || new Date().toISOString() };
     notificacoesProximas.push(aviso); salvarProximas(); void carregar();
-    if (document.visibilityState === 'hidden' && window.Notification?.permission === 'granted') new Notification('Truckway: bloqueio próximo', { body: `${aviso.causa} a ${aviso.distanciaKm.toFixed(1)} km de você.` });
+    if (document.visibilityState === 'hidden' && window.Notification?.permission === 'granted') new Notification('Rotta: bloqueio próximo', { body: `${aviso.causa} a ${aviso.distanciaKm.toFixed(1)} km de você.` });
   }
   function iniciarLocalizacao() {
     if (!navigator.geolocation || posicaoAtual) return;
@@ -120,7 +120,7 @@
     } catch (erro) { lista.replaceChildren(Object.assign(document.createElement('p'), { className: 'notificacoes-vazio', textContent: erro.message || 'Não foi possível carregar as notificações.' })); definirContador(0); }
     finally { carregando = false; }
   }
-  window.TruckwayNotificacoes = { carregar };
+  window.RottaNotificacoes = { carregar };
   document.addEventListener('DOMContentLoaded', () => { void carregar(); });
-  window.addEventListener('truckway:solicitacao-remocao', () => { void carregar(); });
+  window.addEventListener('rotta:solicitacao-remocao', () => { void carregar(); });
 })();

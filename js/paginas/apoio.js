@@ -1,6 +1,6 @@
 // Página de pontos de apoio: pesquisa local, acesso ao mapa e ocorrências.
 (function () {
-  const CHAVE_RASCUNHOS = "truckway_ocorrencias_pendentes";
+  const CHAVE_RASCUNHOS = "rotta_ocorrencias_pendentes";
 
   function escaparHtml(valor) {
     return String(valor ?? "").replace(/[&<>'"]/g, (caractere) => ({
@@ -9,20 +9,20 @@
   }
 
   function abrirPontoNoMapa(ponto) {
-    try { sessionStorage.setItem("truckway_mapa_ponto", JSON.stringify(ponto)); } catch (_) { /* storage indisponível */ }
+    try { sessionStorage.setItem("rotta_mapa_ponto", JSON.stringify(ponto)); } catch (_) { /* storage indisponível */ }
     window.Roteador?.ir("mapa");
   }
 
   function listarBloqueios() {
-    const bloqueios = window.TruckwayBloqueiosGeoJSON?.features || [];
+    const bloqueios = window.RottaBloqueiosGeoJSON?.features || [];
     if (!bloqueios.length) {
-      window.TruckwayShowToast?.("Nenhum bloqueio carregado. Abra o mapa para atualizar os dados.");
+      window.RottaShowToast?.("Nenhum bloqueio carregado. Abra o mapa para atualizar os dados.");
       return;
     }
     const resumo = bloqueios.slice(0, 4).map((item) =>
-      window.TruckwayRotuloCausa?.(item.properties?.causa) || "Bloqueio informado"
+      window.RottaRotuloCausa?.(item.properties?.causa) || "Bloqueio informado"
     ).join(" • ");
-    window.TruckwayShowToast?.(`${bloqueios.length} bloqueio(s): ${resumo}`);
+    window.RottaShowToast?.(`${bloqueios.length} bloqueio(s): ${resumo}`);
   }
 
   function salvarRascunho(ocorrencia) {
@@ -35,7 +35,7 @@
   }
 
   async function enviarOcorrencia(ocorrencia) {
-    const cliente = window.TruckwaySupabase;
+    const cliente = window.RottaSupabase;
     if (!cliente) return { remoto: false, salvo: salvarRascunho(ocorrencia) };
     const { data: sessao } = await cliente.auth.getUser();
     if (!sessao?.user) return { remoto: false, salvo: salvarRascunho(ocorrencia), login: true };
@@ -76,9 +76,9 @@
         rodovia.appendChild(opcao);
       });
       try {
-        const tipoPendente = sessionStorage.getItem("truckway_apoio_tipo");
+        const tipoPendente = sessionStorage.getItem("rotta_apoio_tipo");
         if (["posto", "restaurante", "pousada"].includes(tipoPendente)) tipoFiltro.value = tipoPendente;
-        sessionStorage.removeItem("truckway_apoio_tipo");
+        sessionStorage.removeItem("rotta_apoio_tipo");
       } catch (_) { /* storage indisponível */ }
 
       function renderizar() {
@@ -112,7 +112,7 @@
 
       document.querySelector("[data-acao='abrir-mapa']")?.addEventListener("click", () => window.Roteador.ir("mapa"));
       document.querySelector("[data-acao='marcar-bloqueio']")?.addEventListener("click", () => {
-        window.TruckwayBloqueioPendente = true;
+        window.RottaBloqueioPendente = true;
         window.Roteador.ir("mapa");
       });
       document.querySelector("[data-acao='consultar-bloqueios']")?.addEventListener("click", listarBloqueios);

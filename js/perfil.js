@@ -24,7 +24,7 @@ function renderizarFoto(usuario) {
   const foto = fotoAtual || usuario?.foto;
   if (foto) { fotoPerfil.src = foto; fotoPerfil.hidden = false; avatarIniciais.hidden = true; return; }
   fotoPerfil.hidden = true; avatarIniciais.hidden = false;
-  avatarIniciais.textContent = window.TruckwayAuth.obterIniciais(usuario?.nome);
+  avatarIniciais.textContent = window.RottaAuth.obterIniciais(usuario?.nome);
 }
 
 function preencherPerfil(usuario) {
@@ -54,7 +54,7 @@ form?.addEventListener("submit", async (evento) => {
   evento.preventDefault();
   if (!usuarioAtual) return;
   feedback.textContent = ""; feedback.classList.remove("perfil-feedback--erro");
-  const resultado = await window.TruckwayAuth.atualizarUsuario(usuarioAtual.id, {
+  const resultado = await window.RottaAuth.atualizarUsuario(usuarioAtual.id, {
     nome: campos.nome.value, usuario: campos.usuario.value, email: campos.email.value, telefone: campos.telefone.value,
     empresa: campos.empresa.value, cnh: campos.cnh.value, caminhao: campos.caminhao.value,
     veiculoCategoria: campos.veiculoCategoria.value, bio: campos.bio.value,
@@ -62,14 +62,14 @@ form?.addEventListener("submit", async (evento) => {
   });
   if (!resultado.ok) { feedback.textContent = resultado.mensagem; feedback.classList.add("perfil-feedback--erro"); return; }
   campos.senha.value = "";
-  window.TruckwayVeiculos?.definir?.(resultado.usuario.veiculoCategoria, { persistirConta: false });
+  window.RottaVeiculos?.definir?.(resultado.usuario.veiculoCategoria, { persistirConta: false });
   feedback.textContent = "Perfil atualizado com sucesso.";
   preencherPerfil(resultado.usuario);
 });
 
-sair?.addEventListener("click", async () => { await window.TruckwayAuth.sair(); window.location.href = "login.html"; });
+sair?.addEventListener("click", async () => { await window.RottaAuth.sair(); window.location.href = "login.html"; });
 
 (async () => {
-  const usuario = await window.TruckwayAuth.exigirLogin();
+  const usuario = await window.RottaAuth.exigirLogin();
   if (usuario) preencherPerfil(usuario);
 })();

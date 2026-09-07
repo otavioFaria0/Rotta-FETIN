@@ -180,7 +180,7 @@ as $$
     or exists (
       select 1 from auth.users
       where id = usuario_id
-        and lower(trim(email)) = 'admintruckway@gmail.com'
+        and lower(trim(email)) = 'adminrotta@gmail.com'
     );
 $$;
 
@@ -238,7 +238,7 @@ set perfil = 'Admin',
     atualizado_em = now()
 from auth.users as u
 where p.id = u.id
-  and lower(trim(u.email)) = 'admintruckway@gmail.com'
+  and lower(trim(u.email)) = 'adminrotta@gmail.com'
   and lower(trim(p.perfil)) not in ('admin', 'administrador');
 
 create or replace function public.preencher_autoria_bloqueio()
@@ -373,7 +373,7 @@ begin
     coalesce(new.raw_user_meta_data ->> 'nome', ''),
     coalesce(new.raw_user_meta_data ->> 'usuario', split_part(new.email, '@', 1)),
     case
-      when lower(trim(new.email)) = 'admintruckway@gmail.com' then 'Admin'
+      when lower(trim(new.email)) = 'adminrotta@gmail.com' then 'Admin'
       else 'Motorista'
     end
   );
@@ -550,7 +550,7 @@ create table if not exists public.avaliacoes (
   nota smallint not null,
   comentario text not null,
   criado_por uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  autor_nome text not null default 'Motorista Truckway',
+  autor_nome text not null default 'Motorista Rotta',
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
   constraint avaliacoes_ponto_usuario_unico unique (ponto_id, criado_por),
@@ -577,7 +577,7 @@ begin
   new.comentario := trim(new.comentario);
   new.atualizado_em := now();
   select * into perfil_autor from public.perfis where id = auth.uid();
-  new.autor_nome := coalesce(nullif(perfil_autor.nome, ''), 'Motorista Truckway');
+  new.autor_nome := coalesce(nullif(perfil_autor.nome, ''), 'Motorista Rotta');
   return new;
 end;
 $$;

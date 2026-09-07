@@ -207,7 +207,7 @@ const logoutBtn = document.getElementById("logoutBtn");
 
 logoutBtn?.addEventListener("click", async function () {
 
-    await window.TruckwayAuth?.sair();
+    await window.RottaAuth?.sair();
 
     window.location.href = "paginas/login.html";
 
