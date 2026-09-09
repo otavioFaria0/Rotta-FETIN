@@ -27,11 +27,18 @@
     });
   }
 
+  function atualizarLogos(escuro) {
+    document.querySelectorAll('[data-logo-claro][data-logo-escuro]').forEach((logo) => {
+      logo.src = escuro ? logo.dataset.logoEscuro : logo.dataset.logoClaro;
+    });
+  }
+
   function aplicarTema(escuro, notificar = true) {
     const modoEscuro = Boolean(escuro);
     document.documentElement.classList.toggle('dark-mode', modoEscuro);
     document.body?.classList.toggle('dark-mode', modoEscuro);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', modoEscuro ? '#0f172a' : '#0c61eb');
+    atualizarLogos(modoEscuro);
     atualizarBotoes(modoEscuro);
     if (notificar) window.dispatchEvent(new CustomEvent('rotta:tema:changed', { detail: { escuro: modoEscuro } }));
   }

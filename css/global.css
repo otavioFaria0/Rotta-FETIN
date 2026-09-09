@@ -583,8 +583,10 @@ body.dark-mode { background: var(--cor-fundo); color: var(--cor-texto-claro); }
   left: auto;
   transform: none;
   justify-self: center;
-  gap: .5rem;
+  gap: .6rem;
 }
+.cabecalho--principal .logo { width: 48px; height: 48px; border-radius: 14px; }
+.cabecalho--principal .marca__nome { font-size: 1.3rem; letter-spacing: .01em; }
 /* O controle foi movido para a esquerda da marca; mantém o elemento antigo inativo. */
 .cabecalho--principal .acoes-cabecalho .botao-icone--tema { display: none; }
 
@@ -609,9 +611,9 @@ body.dark-mode { background: var(--cor-fundo); color: var(--cor-texto-claro); }
 
 @media (max-width: 599px) {
   .cabecalho--principal { padding: 0 .75rem; }
-  .cabecalho--principal .marca { gap: .38rem; }
-  .cabecalho--principal .marca__nome { font-size: 1.02rem; }
-  .cabecalho--principal .logo { width: 38px; height: 38px; }
+  .cabecalho--principal .marca { gap: .48rem; }
+  .cabecalho--principal .marca__nome { font-size: 1.18rem; }
+  .cabecalho--principal .logo { width: 44px; height: 44px; }
   .cabecalho--principal .botao-icone,.cabecalho--principal .botao-perfil__avatar { width: 40px; height: 40px; }
 }
 
