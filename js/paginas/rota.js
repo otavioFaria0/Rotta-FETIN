@@ -702,7 +702,7 @@
         : (bloqueio.properties?.ativado_pelo_usuario
           ? ' · ativado por você'
           : (window.RottaVeiculos?.afetaNaturalmente?.(bloqueio, _veiculoAtivo) === false ? ' · liberado para seu veículo' : ''));
-      nome.textContent = `${causa} · ${categoria} · @${bloqueio.properties?.autor_usuario || 'desconhecido'}${estado}`;
+      nome.textContent = `${causa} · ${categoria} · @${bloqueio.properties?.autor_usuario || 'usuário***'}${estado}`;
       const acoes = document.createElement('span'); acoes.className = 'rota-painel-bloqueios__acoes';
       const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'rota-painel-bloqueios__ver'; ver.textContent = 'Detalhes';
       ver.addEventListener('click', () => _verBloqueioRota(bloqueio.id));

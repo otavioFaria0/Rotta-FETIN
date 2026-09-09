@@ -457,7 +457,7 @@
       ['Causa', _rotuloCausa(propriedades.causa)],
       ['Veículo', window.RottaVeiculos?.rotulo?.(propriedades.veiculo_categoria) || 'Não informado'],
       ['Para você', statusPessoal],
-      ['Adicionado por', `${propriedades.autor_nome || 'Usuário'} (@${propriedades.autor_usuario || 'desconhecido'})`],
+      ['Adicionado por', propriedades.autor_exibicao || `@${propriedades.autor_usuario || 'usuário***'}`],
       ['Data e hora', _formatarDataHora(propriedades.criado_em)],
     ].forEach(([termo, valor]) => {
       const linha = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd');
@@ -1098,7 +1098,7 @@
         : (bloqueio.properties?.ativado_pelo_usuario
           ? ' · ativado por você'
           : (window.RottaVeiculos?.afetaNaturalmente?.(bloqueio) === false ? ' · liberado para seu veículo' : ''));
-      texto.textContent = `${_rotuloCausa(bloqueio.properties?.causa)} · ${categoria} · @${bloqueio.properties?.autor_usuario || 'desconhecido'}${estado}`;
+      texto.textContent = `${_rotuloCausa(bloqueio.properties?.causa)} · ${categoria} · @${bloqueio.properties?.autor_usuario || 'usuário***'}${estado}`;
       const acoes = document.createElement('span'); acoes.className = 'painel-bloqueios__acoes';
       const ver = document.createElement('button');
       ver.type = 'button'; ver.className = 'painel-bloqueios__ver'; ver.textContent = 'Ver';

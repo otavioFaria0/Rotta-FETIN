@@ -559,6 +559,11 @@ create table if not exists public.avaliacoes (
   constraint avaliacoes_comentario_tamanho check (char_length(trim(comentario)) between 10 and 400)
 );
 
+-- Mantém o identificador de usuário da avaliação separado do nome completo,
+-- permitindo que a interface o mascare para motoristas e o exiba ao admin.
+alter table public.avaliacoes
+add column if not exists autor_usuario text not null default 'desconhecido';
+
 create index if not exists avaliacoes_ponto_criado_idx on public.avaliacoes (ponto_id, criado_em desc);
 
 create or replace function public.preencher_autoria_avaliacao()
@@ -570,14 +575,19 @@ as $$
 declare
   perfil_autor public.perfis%rowtype;
 begin
-  if auth.uid() is null then
+  if tg_op = 'INSERT' and auth.uid() is null then
     raise exception 'É necessário estar autenticado para avaliar.';
   end if;
-  new.criado_por := auth.uid();
+  if auth.uid() is not null then
+    new.criado_por := auth.uid();
+  end if;
   new.comentario := trim(new.comentario);
   new.atualizado_em := now();
-  select * into perfil_autor from public.perfis where id = auth.uid();
-  new.autor_nome := coalesce(nullif(perfil_autor.nome, ''), 'Motorista Rotta');
+  if auth.uid() is not null then
+    select * into perfil_autor from public.perfis where id = auth.uid();
+    new.autor_nome := coalesce(nullif(perfil_autor.nome, ''), 'Motorista Rotta');
+    new.autor_usuario := coalesce(nullif(perfil_autor.usuario, ''), 'desconhecido');
+  end if;
   return new;
 end;
 $$;
@@ -586,6 +596,14 @@ drop trigger if exists ao_salvar_avaliacao_preencher_autoria on public.avaliacoe
 create trigger ao_salvar_avaliacao_preencher_autoria
 before insert or update on public.avaliacoes
 for each row execute procedure public.preencher_autoria_avaliacao();
+
+-- A execução no SQL Editor não possui auth.uid(). O preenchimento acontece
+-- após recriar o gatilho para que avaliações antigas possam ser migradas.
+update public.avaliacoes as a
+set autor_usuario = coalesce(nullif(p.usuario, ''), 'desconhecido')
+from public.perfis as p
+where p.id = a.criado_por
+  and a.autor_usuario = 'desconhecido';
 
 alter table public.avaliacoes enable row level security;
 grant select on public.avaliacoes to anon, authenticated;

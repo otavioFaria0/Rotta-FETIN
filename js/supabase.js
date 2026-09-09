@@ -41,6 +41,21 @@
     return ["admin", "administrador"].includes(String(perfil || "").trim().toLowerCase());
   }
 
+  function mascararNomeDeUsuario(usuario) {
+    const nome = String(usuario || "").trim().replace(/^@+/, "");
+    if (!nome || nome === "desconhecido") return "usuário***";
+    // Exibe apenas o início para que a autoria seja reconhecível sem expor a
+    // conta inteira para outros motoristas.
+    return `${nome.slice(0, Math.min(3, nome.length))}***`;
+  }
+
+  function formatarAutor(nome, usuario, admin) {
+    if (admin) {
+      return `${nome || "Usuário"} (@${usuario || "desconhecido"})`;
+    }
+    return `@${mascararNomeDeUsuario(usuario)}`;
+  }
+
   async function verificarAdminNoBanco(usuario) {
     const adminPeloPerfil = normalizarPerfilAdmin(usuario?.perfil);
     if (!usuario?.id) return adminPeloPerfil;
@@ -63,7 +78,7 @@
     return error?.message || padrao;
   }
 
-  function transformarEmFeature(registro) {
+  function transformarEmFeature(registro, admin = false) {
     return {
       type: "Feature",
       id: registro.id,
@@ -74,8 +89,11 @@
         causa: registro.causa || "outro",
         observacao: registro.observacao || "",
         criado_por: registro.criado_por || null,
-        autor_nome: registro.autor_nome || "Usuário",
-        autor_usuario: registro.autor_usuario || "desconhecido",
+        autor_nome: admin ? (registro.autor_nome || "Usuário") : "",
+        autor_usuario: admin
+          ? (registro.autor_usuario || "desconhecido")
+          : mascararNomeDeUsuario(registro.autor_usuario),
+        autor_exibicao: formatarAutor(registro.autor_nome, registro.autor_usuario, admin),
         veiculo_categoria: registro.veiculo_categoria || "nao_informado",
         ignorado_pelo_usuario: Boolean(registro.ignorado_pelo_usuario),
         ativado_pelo_usuario: Boolean(registro.ativado_pelo_usuario),
@@ -103,6 +121,7 @@
 
   window.BloqueiosDB = {
     async listar() {
+      const contexto = await obterContextoUsuario();
       let { data, error } = await window.RottaSupabase
         .from("bloqueios")
         .select("id, geometry, properties, criado_por, autor_nome, autor_usuario, causa, observacao, veiculo_categoria, criado_em, atualizado_em")
@@ -149,7 +168,7 @@
         ...registro,
         ignorado_pelo_usuario: ignorados.has(String(registro.id)),
         ativado_pelo_usuario: ativados.has(String(registro.id)),
-      }));
+      }, contexto.admin));
     },
 
     async adicionar(feature) {
@@ -177,7 +196,8 @@
         .select("id, geometry, properties, criado_por, autor_nome, autor_usuario, causa, observacao, veiculo_categoria, criado_em, atualizado_em")
         .single();
       if (error) throw new Error(mensagemErroBanco(error, "Não foi possível cadastrar o bloqueio."));
-      return transformarEmFeature(data);
+      const contexto = await obterContextoUsuario();
+      return transformarEmFeature(data, contexto.admin);
     },
 
     async remover(id) {
@@ -335,9 +355,10 @@
   window.AvaliacoesDB = {
     async listar() {
       const { data: sessao } = await window.RottaSupabase.auth.getUser();
+      const contexto = await obterContextoUsuario();
       const { data, error } = await window.RottaSupabase
         .from("avaliacoes")
-        .select("id, ponto_id, local_nome, tipo, rodovia, nota, comentario, criado_por, autor_nome, criado_em, atualizado_em")
+        .select("id, ponto_id, local_nome, tipo, rodovia, nota, comentario, criado_por, autor_nome, autor_usuario, criado_em, atualizado_em")
         .order("atualizado_em", { ascending: false });
       if (error) throw new Error(mensagemErroBanco(error, "Não foi possível carregar as avaliações."));
       return (data || []).map((item) => ({
@@ -348,7 +369,7 @@
         rodovia: item.rodovia,
         nota: Number(item.nota),
         comentario: item.comentario,
-        motorista: item.autor_nome,
+        motorista: formatarAutor(item.autor_nome, item.autor_usuario, contexto.admin),
         criadoEm: item.atualizado_em || item.criado_em,
         proprio: sessao?.user?.id === item.criado_por,
         origem: "comunidade",
@@ -374,13 +395,13 @@
           comentario: String(avaliacao.comentario || "").trim(),
           criado_por: sessao.user.id,
         }, { onConflict: "ponto_id,criado_por" })
-        .select("id, ponto_id, local_nome, tipo, rodovia, nota, comentario, criado_por, autor_nome, criado_em, atualizado_em")
+        .select("id, ponto_id, local_nome, tipo, rodovia, nota, comentario, criado_por, autor_nome, autor_usuario, criado_em, atualizado_em")
         .single();
       if (error) throw new Error(mensagemErroBanco(error, "Não foi possível publicar a avaliação."));
       return {
         id: data.id, pontoId: data.ponto_id, local: data.local_nome, tipo: data.tipo,
         rodovia: data.rodovia, nota: Number(data.nota), comentario: data.comentario,
-        motorista: data.autor_nome, criadoEm: data.atualizado_em || data.criado_em,
+        motorista: formatarAutor(data.autor_nome, data.autor_usuario, (await obterContextoUsuario()).admin), criadoEm: data.atualizado_em || data.criado_em,
         proprio: true, origem: "comunidade",
       };
     },
