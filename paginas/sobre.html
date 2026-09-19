@@ -1,97 +1,53 @@
 <section class="sobre" aria-labelledby="sobre-titulo">
   <header class="sobre__hero">
+    <div class="sobre__trilha" aria-hidden="true"><span></span><span></span><span></span></div>
     <div class="sobre__hero-conteudo">
-      <p class="sobre__etiqueta">FETIN 2026</p>
-      <h1 id="sobre-titulo">Sobre o Rotta</h1>
-      <p>
-        O Rotta e um projeto em formato de aplicativo web para ajudar
-        caminhoneiros a planejar rotas mais seguras, encontrar pontos de apoio,
-        consultar balancas e compartilhar avaliacoes da estrada.
-      </p>
+      <p class="sobre__etiqueta"><span aria-hidden="true"></span> Projeto FETIN 2026</p>
+      <h1 id="sobre-titulo">A rota que entende o seu caminhão.</h1>
+      <p class="sobre__chamada">O Rotta transforma informações da estrada em decisões mais seguras para quem vive o transporte todos os dias.</p>
+      <div class="sobre__status" aria-label="Status atual do projeto"><span class="sobre__status-ponto" aria-hidden="true"></span>MVP funcional em evolução</div>
     </div>
-
-    <div class="sobre__marca" aria-hidden="true">
-      <span>RT</span>
+    <div class="sobre__logo-area">
+      <div class="sobre__logo-anel" aria-hidden="true"></div>
+      <img class="sobre__logo" src="conteudos/logo/LogoRottaIconeV2.png" alt="" />
+      <span class="sobre__logo-nome" aria-hidden="true">Rotta</span>
     </div>
   </header>
 
-  <section class="sobre__secao" aria-labelledby="sobre-mvp">
-    <h2 id="sobre-mvp">Objetivo do MVP</h2>
-    <p>
-      A primeira versao do Rotta busca entregar uma base simples, funcional
-      e bem organizada, sem frameworks, para que a equipe consiga evoluir o
-      projeto aos poucos.
-    </p>
+  <section class="sobre__manifesto" aria-labelledby="sobre-proposito">
+    <p class="sobre__sobretitulo">Por que existimos</p>
+    <h2 id="sobre-proposito">Uma viagem tem mais contexto do que um simples destino.</h2>
+    <p>Para um caminhoneiro, uma rota precisa respeitar o veículo, considerar o que acontece na via e ajudar a encontrar suporte no caminho. O Rotta nasceu para reunir essas decisões em um só lugar.</p>
+  </section>
 
+  <section class="sobre__secao sobre__secao--destaque" aria-labelledby="sobre-agora">
+    <div class="sobre__cabecalho-secao"><div><p class="sobre__sobretitulo">O Rotta hoje</p><h2 id="sobre-agora">Do planejamento à estrada</h2></div><span class="sobre__versao">MVP</span></div>
     <div class="sobre__grade">
-      <article class="sobre-card">
-        <span class="sobre-card__icone" aria-hidden="true">01</span>
-        <h3>Rotas seguras</h3>
-        <p>Planejamento de caminho considerando necessidades de caminhoes.</p>
-      </article>
-
-      <article class="sobre-card">
-        <span class="sobre-card__icone" aria-hidden="true">02</span>
-        <h3>Pontos de apoio</h3>
-        <p>Consulta de postos, paradas, servicos e locais uteis na viagem.</p>
-      </article>
-
-      <article class="sobre-card">
-        <span class="sobre-card__icone" aria-hidden="true">03</span>
-        <h3>Avaliacoes</h3>
-        <p>Informacoes compartilhadas por motoristas para apoiar decisoes.</p>
-      </article>
+      <article class="sobre-card"><span class="sobre-card__icone" aria-hidden="true">01</span><h3>Rotas por veículo</h3><p>O cálculo considera dimensões e peso do caminhão para buscar caminhos mais adequados.</p></article>
+      <article class="sobre-card"><span class="sobre-card__icone" aria-hidden="true">02</span><h3>Alertas da comunidade</h3><p>Bloqueios como obras, acidentes e alagamentos ajudam a evitar trechos problemáticos.</p></article>
+      <article class="sobre-card"><span class="sobre-card__icone" aria-hidden="true">03</span><h3>Apoio na viagem</h3><p>Pontos de apoio, balanças e avaliações dão mais previsibilidade para cada parada.</p></article>
     </div>
   </section>
 
-  <section class="sobre__secao" aria-labelledby="sobre-funciona">
-    <h2 id="sobre-funciona">Como o projeto funciona</h2>
-    <div class="sobre__lista">
-      <div class="sobre-item">
-        <strong>Layout fixo</strong>
-        <span>O index.html mantem cabecalho, menu lateral, conteudo central e barra inferior.</span>
-      </div>
+  <section class="sobre__contexto" aria-labelledby="sobre-contexto-titulo">
+    <div class="sobre__contexto-marcador" aria-hidden="true"><span>↗</span></div>
+    <div><p class="sobre__sobretitulo">Nosso momento</p><h2 id="sobre-contexto-titulo">Construindo, testando e ouvindo quem está na estrada.</h2><p>O Rotta é um MVP regional e funcional. Nesta fase, validamos a experiência de planejar uma viagem com o contexto real do caminhão e dos bloqueios informados na plataforma. A evolução continua com testes de campo, ampliação da cobertura e mais integrações para a jornada do transporte.</p></div>
+  </section>
 
-      <div class="sobre-item">
-        <strong>Paginas separadas</strong>
-        <span>As telas ficam na pasta paginas/ e sao carregadas dinamicamente por JavaScript.</span>
-      </div>
+  <section class="sobre__passos" aria-labelledby="sobre-proximos-passos">
+    <div class="sobre__cabecalho-secao"><div><p class="sobre__sobretitulo">Próxima parada</p><h2 id="sobre-proximos-passos">Para onde estamos indo</h2></div></div>
+    <ol class="sobre__linha-tempo">
+      <li><span>Agora</span><strong>Validar o MVP com motoristas</strong></li>
+      <li><span>Depois</span><strong>Expandir dados e cobertura regional</strong></li>
+      <li><span>Futuro</span><strong>Conectar o Rotta ao ecossistema do transporte</strong></li>
+    </ol>
+  </section>
 
-      <div class="sobre-item">
-        <strong>Estrutura PWA</strong>
-        <span>O manifest.json e o service-worker.js preparam o projeto para comportamento de app.</span>
-      </div>
+  <section class="sobre__acoes" aria-label="Comece a usar o Rotta">
+    <div><p class="sobre__sobretitulo">Faça parte do caminho</p><h2>Planeje a próxima viagem com o Rotta.</h2></div>
+    <div class="sobre__botoes">
+      <button class="acao-card acao-card--primario" type="button" onclick="Roteador.ir('rota')"><span class="acao-card__icone" aria-hidden="true">R</span><span class="acao-card__texto"><strong>Planejar rota</strong><small>Escolha origem e destino</small></span><span class="acao-card__seta" aria-hidden="true">&rsaquo;</span></button>
+      <button class="acao-card" type="button" onclick="Roteador.ir('apoio')"><span class="acao-card__icone" aria-hidden="true">A</span><span class="acao-card__texto"><strong>Ver pontos de apoio</strong><small>Encontre locais úteis</small></span><span class="acao-card__seta" aria-hidden="true">&rsaquo;</span></button>
     </div>
-  </section>
-
-  <section class="sobre__secao" aria-labelledby="sobre-recursos">
-    <h2 id="sobre-recursos">Recursos principais</h2>
-    <ul class="sobre__recursos">
-      <li>Planejamento de rota para diferentes tipos de caminhao.</li>
-      <li>Mapa com visualizacao de pontos importantes da viagem.</li>
-      <li>Consulta de pontos de apoio, balancas e servicos.</li>
-      <li>Avaliacoes feitas pela comunidade de motoristas.</li>
-      <li>Base organizada para crescer como PWA.</li>
-    </ul>
-  </section>
-
-  <section class="sobre__acoes" aria-label="Acoes da pagina sobre">
-    <button class="acao-card acao-card--primario" type="button" onclick="Roteador.ir('rota')">
-      <span class="acao-card__icone" aria-hidden="true">R</span>
-      <span class="acao-card__texto">
-        <strong>Planejar rota</strong>
-        <small>Comece escolhendo origem e destino</small>
-      </span>
-      <span class="acao-card__seta" aria-hidden="true">&rsaquo;</span>
-    </button>
-
-    <button class="acao-card" type="button" onclick="Roteador.ir('apoio')">
-      <span class="acao-card__icone" aria-hidden="true">A</span>
-      <span class="acao-card__texto">
-        <strong>Ver pontos de apoio</strong>
-        <small>Encontre locais uteis para a viagem</small>
-      </span>
-      <span class="acao-card__seta" aria-hidden="true">&rsaquo;</span>
-    </button>
   </section>
 </section>
