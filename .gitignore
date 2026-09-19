@@ -1,2 +1,5 @@
 # As configurações públicas necessárias ao navegador ficam em js/config.js.
 # Segredos de servidor ficam nas Environment Variables do Vercel.
+
+ENTREGA_OUTRA_CONTA/
+test/
