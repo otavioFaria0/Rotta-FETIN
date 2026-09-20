@@ -1,42 +1,97 @@
 <section class="sobre" aria-labelledby="sobre-titulo">
-  <header class="sobre__hero">
-    <div class="sobre__trilha" aria-hidden="true"></div>
-    <div class="sobre__hero-conteudo">
-      <p class="sobre__etiqueta"><span aria-hidden="true"></span> FETIN 2026 · EM EVOLUÇÃO</p>
-      <h1 id="sobre-titulo">A estrada muda.<br />O apoio não pode faltar.</h1>
-      <p class="sobre__chamada">Rotta é a plataforma pensada para ser a companhia de quem move o Brasil.</p>
-      <div class="sobre__status"><span class="sobre__status-ponto" aria-hidden="true"></span> MVP funcional em desenvolvimento</div>
+  <header class="sobre__marca">
+    <div class="sobre__identidade">
+      <img src="conteudos/logo/LogoRottaIconeV2.png" width="120" height="120" alt="Logo Rotta" />
+      <div>
+        <span class="sobre__nome">Rotta<span aria-hidden="true">.</span></span>
+        <p>Quem vive a estrada merece esse apoio.</p>
+      </div>
     </div>
-    <div class="sobre__logo-area"><div class="sobre__logo-anel" aria-hidden="true"></div><img class="sobre__logo" src="conteudos/logo/LogoRottaIconeV2.png" alt="Logo Rotta" /><span class="sobre__logo-nome" aria-hidden="true">ROTTA</span></div>
+    <p class="sobre__edicao">FETIN <strong>2026</strong><span>MVP regional · Inatel</span></p>
   </header>
 
-  <section class="sobre__proposito" aria-labelledby="sobre-proposito-titulo">
-    <div class="sobre__sinal" aria-hidden="true"><span>+</span><span>+</span><span>+</span></div>
-    <div class="sobre__proposito-conteudo"><p class="sobre__sobretitulo">Uma plataforma, uma comunidade</p><h2 id="sobre-proposito-titulo">Feito para ajudar o caminhoneiro.<br /><em>E para caminhoneiros ajudarem caminhoneiros.</em></h2><p>O Rotta reúne o que importa na viagem: uma rota que respeita o veículo, informações da estrada e uma comunidade que compartilha o que encontra pelo caminho.</p></div>
-  </section>
+  <div class="sobre__panorama">
+    <section class="sobre__abertura" aria-labelledby="sobre-titulo">
+      <p class="sobre__rotulo">A plataforma do caminhoneiro</p>
+      <h1 id="sobre-titulo">O apoio da viagem.<br /><span>Em um só lugar.</span></h1>
+      <p class="sobre__intro">Antes de sair, o caminhoneiro precisa pensar no trajeto, no veículo e em onde vai parar. Na estrada, uma informação de outro motorista pode mudar esse planejamento.</p>
+      <p class="sobre__proposta">O Rotta nasce para reunir esse apoio em uma única plataforma: <strong>ajudar quem dirige e aproximar quem tem algo a compartilhar.</strong></p>
+      <button class="sobre__botao" type="button" onclick="Roteador.ir('rota')">
+        Explorar uma rota <span aria-hidden="true">↗</span>
+      </button>
+    </section>
 
-  <section class="sobre__secao" aria-labelledby="sobre-entrega">
-    <div class="sobre__cabecalho-secao"><div><p class="sobre__sobretitulo">O que o Rotta entrega</p><h2 id="sobre-entrega">Uma ajuda que acompanha a viagem</h2></div><span class="sobre__versao">MVP</span></div>
-    <div class="sobre__grade">
-      <article class="sobre-card"><span class="sobre-card__icone" aria-hidden="true">↗</span><h3>Rota para o seu caminhão</h3><p>Planejamento com peso e dimensões do veículo em mente.</p></article>
-      <article class="sobre-card"><span class="sobre-card__icone" aria-hidden="true">!</span><h3>Estrada em tempo real</h3><p>Bloqueios e ocorrências compartilhados por quem está no trecho.</p></article>
-      <article class="sobre-card"><span class="sobre-card__icone" aria-hidden="true">●</span><h3>Paradas mais seguras</h3><p>Pontos de apoio, balanças e avaliações para decidir melhor.</p></article>
-    </div>
+    <figure class="sobre__demonstracao" aria-labelledby="sobre-diagrama-titulo">
+      <figcaption>
+        <p class="sobre__rotulo">O que faz a diferença</p>
+        <h2 id="sobre-diagrama-titulo">Uma rota pode ser a mais curta<br />e ainda ser <em>a rota errada.</em></h2>
+      </figcaption>
+      <svg class="sobre__mapa" viewBox="0 0 520 220" role="img" aria-labelledby="sobre-mapa-titulo sobre-mapa-descricao">
+        <title id="sobre-mapa-titulo">Um bloqueio muda o caminho</title>
+        <desc id="sobre-mapa-descricao">Esquema ilustrativo: o trajeto direto passa por um bloqueio. Uma alternativa faz o desvio e é verificada novamente antes de ser aceita.</desc>
+        <g class="sobre__mapa-quadras">
+          <path d="M12 28h98v64H12z M131 18h104v75H131z M256 18h94v75H256z M372 22h132v70H372z M17 178h99v77H17z M138 199h100v57H138z M367 179h140v76H367z"/>
+          <path d="M253 193h93v63H253z"/>
+        </g>
+        <g class="sobre__mapa-ruas" fill="none" stroke-width="2">
+          <path d="M0 106h520M0 163h520M121 0v270M245 0v270M360 0v270"/>
+          <path d="M0 13 520 259M12 270 494 0"/>
+        </g>
+        <path class="sobre__mapa-original" d="M53 136H466" fill="none" stroke-width="5" stroke-dasharray="7 8"/>
+        <path class="sobre__mapa-desvio" d="M53 136h77c25 0 27-18 39-38l15-25c10-17 22-22 41-22h68c23 0 32 9 44 30l16 28c11 19 18 27 45 27h68" fill="none" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="53" cy="136" r="10" fill="#fff" stroke="#1260db" stroke-width="5"/>
+        <circle cx="466" cy="136" r="10" fill="#1260db" stroke="#fff" stroke-width="4"/>
+        <g transform="translate(258 136)">
+          <circle r="21" fill="#fff4e9" stroke="#bd4c24" stroke-width="2"/>
+          <path d="m-7-7 14 14m0-14L-7 7" stroke="#bd4c24" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <g class="sobre__mapa-legendas">
+          <text x="29" y="174">Saída</text>
+          <text x="431" y="174">Destino</text>
+          <text x="258" y="190" text-anchor="middle" class="sobre__mapa-alerta">Bloqueio conhecido</text>
+          <rect x="157" y="8" width="206" height="34" rx="4" class="sobre__mapa-etiqueta"/>
+          <text x="260" y="32" text-anchor="middle" class="sobre__mapa-azul">Alternativa verificada</text>
+        </g>
+        <text x="28" y="212" class="sobre__mapa-nota">Esquema ilustrativo</text>
+      </svg>
+      <p class="sobre__validacao"><span aria-hidden="true">↳</span> Se o desvio ainda cruzar um bloqueio conhecido relevante para o veículo, <strong>a alternativa é descartada.</strong></p>
+    </figure>
+  </div>
+
+  <section class="sobre__como" aria-label="Como o Rotta considera a viagem">
+    <article>
+      <span class="sobre__numero" aria-hidden="true">01</span>
+      <svg class="sobre__recurso-icone" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h20v16H5zM25 18h5l5 6v4H25M29 19v5h5"/><circle cx="11" cy="30" r="3"/><circle cx="30" cy="30" r="3"/><path d="M6 5h18M6 3v4M24 3v4"/></svg>
+      <div><h2>Conhece o caminhão</h2><p>Uma mesma estrada não serve para todo veículo. Peso, altura, largura e comprimento entram no planejamento.</p></div>
+    </article>
+    <article>
+      <span class="sobre__numero" aria-hidden="true">02</span>
+      <svg class="sobre__recurso-icone" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m20 5 16 28H4L20 5Z"/><path d="M20 15v9"/><circle cx="20" cy="28" r="1" fill="currentColor"/></svg>
+      <div><h2>Considera os bloqueios</h2><p>Obras, acidentes e restrições informados pela comunidade ajudam a identificar o que afeta aquela viagem.</p></div>
+    </article>
+    <article>
+      <span class="sobre__numero" aria-hidden="true">03</span>
+      <svg class="sobre__recurso-icone" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="30" r="3"/><path d="M8 27v-9a9 9 0 0 1 9-9h14M25 3l6 6-6 6M20 27l5 5 10-12"/></svg>
+      <div><h2>Confere o desvio</h2><p>O Rotta busca outro caminho e verifica a alternativa contra os bloqueios conhecidos relevantes para o veículo.</p></div>
+    </article>
   </section>
 
   <section class="sobre__comunidade" aria-labelledby="sobre-comunidade-titulo">
-    <div class="sobre__comunidade-ilustracao" aria-hidden="true"><span class="sobre__avatar">M</span><span class="sobre__avatar">J</span><span class="sobre__avatar">R</span><i></i></div>
-    <div><p class="sobre__sobretitulo">A força está em compartilhar</p><h2 id="sobre-comunidade-titulo">Quem vive a estrada tem a melhor informação sobre ela.</h2><p>Uma obra, um alagamento ou uma balança aberta pode mudar o dia de alguém. Ao compartilhar uma informação, cada motorista ajuda outros a seguirem com mais segurança e previsibilidade.</p></div>
+    <div class="sobre__comunidade-texto">
+      <p class="sobre__rotulo">De caminhoneiro para caminhoneiro</p>
+      <h2 id="sobre-comunidade-titulo">Você passa. A informação fica.<br /><em>Outro motorista se beneficia.</em></h2>
+      <p>Quem está no trecho percebe o que um mapa sozinho não conta. Ao informar um bloqueio, avaliar uma parada ou compartilhar o estado de uma balança, o motorista deixa uma informação útil para quem vem depois.</p>
+    </div>
+    <nav class="sobre__explorar" aria-label="Explore os recursos do Rotta">
+      <button type="button" onclick="Roteador.ir('mapa')"><span><strong>Mapa e bloqueios</strong><small>Veja o que foi informado no caminho</small></span><span aria-hidden="true">↗</span></button>
+      <button type="button" onclick="Roteador.ir('apoio')"><span><strong>Pontos de apoio e balanças</strong><small>Encontre onde parar durante a viagem</small></span><span aria-hidden="true">↗</span></button>
+      <button type="button" onclick="Roteador.ir('avaliacoes')"><span><strong>Avaliações dos motoristas</strong><small>Conheça e compartilhe experiências</small></span><span aria-hidden="true">↗</span></button>
+    </nav>
   </section>
 
-  <section class="sobre__momento" aria-labelledby="sobre-momento-titulo">
-    <div><p class="sobre__sobretitulo">Onde estamos agora</p><h2 id="sobre-momento-titulo">Construindo com os pés na estrada.</h2></div>
-    <p>O Rotta é um MVP regional e funcional. Estamos validando a plataforma com foco no que realmente faz diferença para o caminhoneiro: rotas compatíveis, dados úteis e colaboração entre motoristas.</p>
-    <div class="sobre__marcos" aria-label="Próximos passos do Rotta"><span><b>01</b> Validar com motoristas</span><span><b>02</b> Ampliar a cobertura</span><span><b>03</b> Integrar mais serviços</span></div>
-  </section>
-
-  <section class="sobre__acoes" aria-label="Comece a usar o Rotta">
-    <div><p class="sobre__sobretitulo">Seu caminho começa aqui</p><h2>Vamos rodar juntos?</h2></div>
-    <div class="sobre__botoes"><button class="acao-card acao-card--primario" type="button" onclick="Roteador.ir('rota')"><span class="acao-card__icone" aria-hidden="true">R</span><span class="acao-card__texto"><strong>Planejar rota</strong><small>Escolha origem e destino</small></span><span class="acao-card__seta" aria-hidden="true">&rsaquo;</span></button><button class="acao-card" type="button" onclick="Roteador.ir('apoio')"><span class="acao-card__icone" aria-hidden="true">A</span><span class="acao-card__texto"><strong>Ver pontos de apoio</strong><small>Encontre locais úteis</small></span><span class="acao-card__seta" aria-hidden="true">&rsaquo;</span></button></div>
-  </section>
+  <footer class="sobre__rodape">
+    <p class="sobre__fase"><span aria-hidden="true"></span> MVP regional funcional</p>
+    <p>Desenvolvido e apresentado individualmente para a FETIN 2026. O próximo passo é validar em campo com caminhoneiros e ampliar a base regional.</p>
+    <p class="sobre__nota">Apoio ao planejamento. Não substitui a sinalização nem a decisão do motorista.</p>
+  </footer>
 </section>
