@@ -14,6 +14,8 @@
   // ── Estado ──────────────────────────────────────────────────────────
   let _mapa             = null;
   let _camadaRota       = null;
+  let _camadaPontosApoioRota = null;
+  let _camadaPontosApoioDetalhesRota = null;
   let _layerTileRota    = null;
   let _desenhoBloqueioRota = null;
   let _origemCoords     = null;
@@ -62,6 +64,8 @@
   const TILES_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
   const TILES_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   const ZOOM_MIN_BLOQUEIOS = 12;
+  const ZOOM_MIN_POSTOS_APOIO = 10;
+  const ZOOM_MIN_DETALHES_APOIO = 13;
   const PANE_ROTA = 'rotta-rota';
   const PANE_BLOQUEIOS = 'rotta-bloqueios';
 
@@ -104,6 +108,48 @@
     const estaExibindo = _mapa.hasLayer(_camadaBloqueiosRota);
     if (deveExibir && !estaExibindo) _camadaBloqueiosRota.addTo(_mapa);
     if (!deveExibir && estaExibindo) _mapa.removeLayer(_camadaBloqueiosRota);
+  }
+
+  function _adicionarPontosApoioRota() {
+    if (!_mapa || typeof Dados === 'undefined' || !Array.isArray(Dados.pontosDeApoio)) return;
+
+    _camadaPontosApoioRota = L.layerGroup();
+    _camadaPontosApoioDetalhesRota = L.layerGroup();
+
+    Dados.pontosDeApoio.forEach((ponto) => {
+      const tipo = ponto.tipo === 'restaurante' ? 'restaurante' : ponto.tipo === 'pousada' ? 'pousada' : 'posto';
+      const icones = { posto: '⛽', restaurante: '🍽', pousada: '🛏' };
+      const rotulos = { posto: 'Posto de combustível', restaurante: 'Restaurante', pousada: 'Pousada ou hotel' };
+      const icone = L.divIcon({
+        className: '',
+        html: `<div class="pin-poi pin-poi--${tipo}" title="${ponto.nome}" aria-label="${rotulos[tipo]}"><span aria-hidden="true">${icones[tipo]}</span></div>`,
+        iconSize: [26, 26], iconAnchor: [13, 13],
+      });
+      const estrelas = '★'.repeat(Math.round(ponto.avaliacao)) + '☆'.repeat(5 - Math.round(ponto.avaliacao));
+      const camadaDestino = tipo === 'posto' ? _camadaPontosApoioRota : _camadaPontosApoioDetalhesRota;
+      L.marker(ponto.coords, { icon: icone, riseOnHover: true }).addTo(camadaDestino).bindPopup(`
+        <div class="popup-poi">
+          <strong>${ponto.nome}</strong>
+          <span class="popup-poi__rodovia">${rotulos[tipo]} · ${ponto.rodovia}</span>
+          <p>${ponto.descricao}</p>
+          <span class="popup-poi__estrelas">${estrelas} (${ponto.avaliacao})${ponto.totalAvaliacoes ? ` · ${ponto.totalAvaliacoes} avaliações` : ''}</span>
+        </div>`);
+    });
+
+    _atualizarVisibilidadePontosApoioRota();
+  }
+
+  function _atualizarVisibilidadePontosApoioRota() {
+    if (!_mapa) return;
+    const alternarCamada = (camada, zoomMinimo) => {
+      if (!camada) return;
+      const deveExibir = _mapa.getZoom() >= zoomMinimo;
+      const estaExibindo = _mapa.hasLayer(camada);
+      if (deveExibir && !estaExibindo) camada.addTo(_mapa);
+      if (!deveExibir && estaExibindo) _mapa.removeLayer(camada);
+    };
+    alternarCamada(_camadaPontosApoioRota, ZOOM_MIN_POSTOS_APOIO);
+    alternarCamada(_camadaPontosApoioDetalhesRota, ZOOM_MIN_DETALHES_APOIO);
   }
 
   async function _carregarBloqueiosDaNuvem() {
@@ -189,9 +235,11 @@
     _aplicarTemaRota();
 
     _camadaRota = L.layerGroup().addTo(_mapa);
+    _adicionarPontosApoioRota();
     // camada para desenhar bloqueios salvos
     _camadaBloqueiosRota = L.layerGroup();
     _mapa.on('zoomend', _atualizarVisibilidadeBloqueiosRota);
+    _mapa.on('zoomend', _atualizarVisibilidadePontosApoioRota);
     _atualizarVisibilidadeBloqueiosRota();
 
     if (window.RottaEstado?.rotaGeoJSON) {
@@ -259,7 +307,7 @@
   function _destruirMapa() {
     _desenhoBloqueioRota?.cancelar(false);
     if (_mapa) {
-      _mapa.remove(); _mapa = null; _camadaRota = null; _camadaBloqueiosRota = null; _layerTileRota = null;
+      _mapa.remove(); _mapa = null; _camadaRota = null; _camadaPontosApoioRota = null; _camadaPontosApoioDetalhesRota = null; _camadaBloqueiosRota = null; _layerTileRota = null;
       _assinaturaBloqueiosRota = null;
     }
     _pararNavegacao();

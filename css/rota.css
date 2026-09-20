@@ -581,6 +581,16 @@
 .rota-wrapper--noite #rota-mapa-container .leaflet-tile-pane {
   filter: brightness(.6) invert(1) contrast(3) hue-rotate(200deg) saturate(.3) brightness(.7);
 }
+.rota-wrapper--noite .pin-poi {
+  border-color: #0f172a;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, .62), 0 0 0 1px rgba(226, 232, 240, .16);
+}
+.rota-wrapper--noite .pin-poi--posto { background: linear-gradient(145deg, #f59e0b, #b45309); }
+.rota-wrapper--noite .pin-poi--restaurante { background: linear-gradient(145deg, #4ade80, #15803d); color: #f0fdf4; }
+.rota-wrapper--noite .pin-poi--pousada { background: linear-gradient(145deg, #c084fc, #7e22ce); color: #faf5ff; }
+.rota-wrapper--noite .pin-poi span { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .48)); }
+.rota-wrapper--noite .popup-poi strong { color: #f8fafc; }
+.rota-wrapper--noite .popup-poi p { color: #cbd5e1; }
 .rota-wrapper--noite .leaflet-control-attribution,
 .rota-wrapper--noite .leaflet-popup-content-wrapper,
 .rota-wrapper--noite .leaflet-popup-tip { background: rgba(23, 32, 51, .96); color: #e2e8f0; }
