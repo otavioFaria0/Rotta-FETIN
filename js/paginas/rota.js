@@ -182,9 +182,15 @@
       const bloqueiosAtuais = recebidos.filter((bloqueio) =>
         window.RottaVeiculos?.afetaCategoria?.(bloqueio, _veiculoAtivo) !== false
       );
-      // Nunca mantenha visível uma rota que passou a cruzar um novo bloqueio.
+      // Retira a rota bloqueada da navegação, mas preserva seu traçado no histórico.
       if (estadoAtual?.rotaGeoJSON && _encontrarBloqueiosNaRota(estadoAtual.rotaGeoJSON, bloqueiosAtuais).length) {
-        window.RottaEstado = { ...estadoAtual, rotaGeoJSON: null, rotaOriginalGeoJSON: null, bloqueiosNaRota: [] };
+        window.RottaEstado = {
+          ...estadoAtual,
+          rotasAnterioresGeoJSON: _acumularRotasAnteriores(estadoAtual),
+          rotaGeoJSON: null,
+          rotaOriginalGeoJSON: null,
+          bloqueiosNaRota: [],
+        };
         _desenharRota({ ajustarViewport: false });
         window.dispatchEvent(new CustomEvent('rotta:rota:changed', {
           detail: { estado: window.RottaEstado, preservarViewport: true, motivo: 'bloqueios' },
@@ -242,7 +248,7 @@
     _mapa.on('zoomend', _atualizarVisibilidadePontosApoioRota);
     _atualizarVisibilidadeBloqueiosRota();
 
-    if (window.RottaEstado?.rotaGeoJSON) {
+    if (window.RottaEstado) {
       setTimeout(() => { _mapa.invalidateSize(); _desenharRota(); }, 300);
     } else {
       setTimeout(() => _mapa.invalidateSize(), 300);
@@ -318,17 +324,46 @@
   //  DESENHAR ROTA NO MAPA
   // ══════════════════════════════════════════
 
+  // Histórico da sessão, sem limite de tamanho. Recalcular a mesma geometria
+  // não cria cópias sobrepostas; nenhuma geometria anterior distinta é removida.
+  function _acumularRotasAnteriores(estado, rotaOriginal = null, rotaAtual = null) {
+    const rotas = [];
+    const geometrias = new Set();
+    const assinatura = (rota) => JSON.stringify(rota?.features?.map((f) => f.geometry));
+    const geometriaAtual = rotaAtual ? assinatura(rotaAtual) : null;
+    const anteriores = estado?.rotasAnterioresGeoJSON || [];
+    for (const rota of [...anteriores, estado?.rotaOriginalGeoJSON, estado?.rotaGeoJSON, rotaOriginal]) {
+      if (!rota?.features?.length) continue;
+      const geometria = assinatura(rota);
+      if (geometrias.has(geometria)) continue;
+      // Uma rota já arquivada continua no histórico mesmo se voltar a ser atual.
+      if (geometria === geometriaAtual && !anteriores.includes(rota)) continue;
+      geometrias.add(geometria);
+      rotas.push(rota);
+    }
+    return rotas;
+  }
+
    function _desenharRota({ ajustarViewport = true } = {}) {
     const estado = window.RottaEstado;
     if (!_mapa || !_camadaRota) return;
 
     _camadaRota.clearLayers();
-    if (!estado?.rotaGeoJSON) return;
+    if (!estado) return;
 
-    // Exibe somente a rota final validada. A rota descartada continua no
-    // estado para diagnóstico, mas não cria uma segunda linha no mapa.
+    (estado.rotasAnterioresGeoJSON || []).forEach((rota) => {
+      L.geoJSON(rota, {
+        pane: PANE_ROTA,
+        interactive: false,
+        style: { color: '#16a34a', weight: 5, opacity: 0.7, dashArray: '10 8', lineCap: 'round', lineJoin: 'round' },
+      }).addTo(_camadaRota);
+    });
+    if (!estado.rotaGeoJSON) return;
+
+    // Desenha a rota atual por último para destacá-la nos trechos compartilhados.
     L.geoJSON(estado.rotaGeoJSON, {
       pane: PANE_ROTA,
+      interactive: false,
       style: {
         color: '#0c61eb',
         weight: 5,
@@ -1493,6 +1528,7 @@
       window.RottaEstado = {
         rotaGeoJSON: rotaFinal,
         rotaOriginalGeoJSON: rotaOriginal,
+        rotasAnterioresGeoJSON: _acumularRotasAnteriores(window.RottaEstado, rotaOriginal, rotaFinal),
         resumo,
         instrucoes: _instrucoes,
         origemCoords: _origemCoords,

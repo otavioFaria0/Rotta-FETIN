@@ -1369,7 +1369,7 @@
       console.log('[Mapa] _desenharRotaExterna chamado', !!evt, evt && evt.detail);
       const estado = (evt && evt.detail && evt.detail.estado) ? evt.detail.estado : window.RottaEstado;
       const preservarViewport = evt?.detail?.preservarViewport === true;
-      if (!estado || !estado.rotaGeoJSON) {
+      if (!estado) {
         if (_camadaRotaExterna) _camadaRotaExterna.clearLayers();
         return;
       }
@@ -1378,10 +1378,18 @@
       _camadaRotaExterna.clearLayers();
 
       try {
-        // A rota descartada pode permanecer no estado para diagnóstico, mas
-        // o motorista vê somente a alternativa final validada.
+        (estado.rotasAnterioresGeoJSON || []).forEach((rota) => {
+          L.geoJSON(rota, {
+            pane: PANE_ROTA,
+            interactive: false,
+            style: { color: '#16a34a', weight: 5, opacity: 0.7, dashArray: '10 8', lineCap: 'round', lineJoin: 'round' },
+          }).addTo(_camadaRotaExterna);
+        });
+        if (!estado.rotaGeoJSON) return;
+        // A rota atual fica acima do histórico nos trechos compartilhados.
         const camadaDaRota = L.geoJSON(estado.rotaGeoJSON, {
           pane: PANE_ROTA,
+          interactive: false,
           style: { color: '#0c61eb', weight: 6, opacity: 0.98, lineCap: 'round', lineJoin: 'round' },
         }).addTo(_camadaRotaExterna);
         if (estado.origemCoords) _criarMarcadorRota('origem', [estado.origemCoords.lat, estado.origemCoords.lon]).addTo(_camadaRotaExterna);
