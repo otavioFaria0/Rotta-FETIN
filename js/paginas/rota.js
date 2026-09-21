@@ -25,6 +25,8 @@
   let _assinaturaBloqueiosRota = null;
   let _canalBloqueiosRota = null;
   let _versaoCalculo = 0; // impede que respostas antigas sobrescrevam uma rota mais nova
+  let _editandoRota = false;
+  let _versaoFormulario = 0;
   let _orsIndisponivel = false; // evita repetir chamadas recusadas pelo provedor
   let _orsFalhouNesteCalculo = false;
   let _preservarViewportProximoCalculo = false;
@@ -71,10 +73,12 @@
 
   function _debounce(fn, wait = 300) {
     let t = null;
-    return function (...args) { clearTimeout(t); t = setTimeout(() => fn.apply(this, args), wait); };
+    const executar = function (...args) { clearTimeout(t); t = setTimeout(() => fn.apply(this, args), wait); };
+    executar.cancelar = () => clearTimeout(t);
+    return executar;
   }
   const _debouncedRecalcular = _debounce(() => {
-    if (_origemCoords && _destinoCoords) _onCalcular();
+    if (!_editandoRota && _origemCoords && _destinoCoords) _onCalcular();
   }, 350);
 
   // A tela de rota consulta o mesmo repositório em memória usado pelo mapa.
@@ -180,18 +184,20 @@
       const estadoAtual = window.RottaEstado;
       const recebidos = e?.detail?.geojson?.features || _obterBloqueiosAtuais();
       const bloqueiosAtuais = recebidos.filter((bloqueio) =>
-        window.RottaVeiculos?.afetaCategoria?.(bloqueio, _veiculoAtivo) !== false
+        window.RottaVeiculos?.afetaCategoria?.(bloqueio, estadoAtual?.veiculo || _veiculoAtivo) !== false
       );
       // Retira a rota bloqueada da navegação, mas preserva seu traçado no histórico.
       if (estadoAtual?.rotaGeoJSON && _encontrarBloqueiosNaRota(estadoAtual.rotaGeoJSON, bloqueiosAtuais).length) {
         window.RottaEstado = {
           ...estadoAtual,
-          rotasAnterioresGeoJSON: _acumularRotasAnteriores(estadoAtual),
+          rotasAnterioresGeoJSON: _acumularRotasAnteriores(estadoAtual, estadoAtual.rotaGeoJSON),
           rotaGeoJSON: null,
           rotaOriginalGeoJSON: null,
           bloqueiosNaRota: [],
         };
         _desenharRota({ ajustarViewport: false });
+        const voltar = document.getElementById('btn-voltar-rota');
+        if (voltar) voltar.hidden = true;
         window.dispatchEvent(new CustomEvent('rotta:rota:changed', {
           detail: { estado: window.RottaEstado, preservarViewport: true, motivo: 'bloqueios' },
         }));
@@ -324,15 +330,14 @@
   //  DESENHAR ROTA NO MAPA
   // ══════════════════════════════════════════
 
-  // Histórico da sessão, sem limite de tamanho. Recalcular a mesma geometria
-  // não cria cópias sobrepostas; nenhuma geometria anterior distinta é removida.
+  // Somente traçados explicitamente descartados por bloqueios entram no histórico.
   function _acumularRotasAnteriores(estado, rotaOriginal = null, rotaAtual = null) {
     const rotas = [];
     const geometrias = new Set();
     const assinatura = (rota) => JSON.stringify(rota?.features?.map((f) => f.geometry));
     const geometriaAtual = rotaAtual ? assinatura(rotaAtual) : null;
     const anteriores = estado?.rotasAnterioresGeoJSON || [];
-    for (const rota of [...anteriores, estado?.rotaOriginalGeoJSON, estado?.rotaGeoJSON, rotaOriginal]) {
+    for (const rota of [...anteriores, estado?.rotaOriginalGeoJSON, rotaOriginal]) {
       if (!rota?.features?.length) continue;
       const geometria = assinatura(rota);
       if (geometrias.has(geometria)) continue;
@@ -373,14 +378,14 @@
       },
     }).addTo(_camadaRota);
 
-    _adicionarPin(_origemCoords, 'A', 'pin-rota--a', 'Origem');
+    _adicionarPin(estado.origemCoords, 'A', 'pin-rota--a', 'Origem');
 
     const letras = ['C', 'D', 'E', 'F', 'G'];
-    _waypointsCoords.forEach((wp, i) => {
+    (estado.waypoints || []).forEach((wp, i) => {
       _adicionarPin(wp, letras[i] || String(i + 3), 'pin-rota--wp', `Parada ${i + 1}`);
     });
 
-    _adicionarPin(_destinoCoords, 'B', 'pin-rota--b', 'Destino');
+    _adicionarPin(estado.destinoCoords, 'B', 'pin-rota--b', 'Destino');
 
     if (ajustarViewport) {
       const bounds = L.geoJSON(estado.rotaGeoJSON).getBounds();
@@ -423,6 +428,7 @@
   }
 
   async function _buscarLocal(campo, inputEl) {
+    const versaoFormulario = _versaoFormulario;
     const input = inputEl || document.getElementById(`input-${campo}`);
     const wrap  = input?.closest('.rota-campo__wrap');
     const termo = input?.value.trim();
@@ -434,6 +440,7 @@
 
     try {
       const res = await _geocodificar(termo);
+      if (versaoFormulario !== _versaoFormulario || !input.isConnected || input.value.trim() !== termo) return;
       if (!res) {
         wrap?.classList.add('rota-campo__wrap--erro');
         if (campo === 'origem')  _origemCoords  = null;
@@ -460,6 +467,7 @@
   // ── Usar minha localização como origem ──────────────────────────────
 
   function _usarMinhaLocalizacao() {
+    const versaoFormulario = _versaoFormulario;
     const btn = document.getElementById('btn-minha-localizacao');
     if (btn) { btn.disabled = true; btn.textContent = '…'; }
 
@@ -478,6 +486,10 @@
 
     navigator.geolocation.getCurrentPosition(
       ({ coords: { latitude, longitude } }) => {
+        if (versaoFormulario !== _versaoFormulario) {
+          if (btn) { btn.disabled = false; btn.textContent = '📍'; }
+          return;
+        }
         _aplicarMinhaLocalizacao(latitude, longitude, btn);
         try { window.RottaFollowPosition = true; } catch (e) {}
       },
@@ -490,6 +502,7 @@
   }
 
   async function _aplicarMinhaLocalizacao(lat, lon, btn) {
+    const versaoFormulario = _versaoFormulario;
     // Geocoding reverso para obter nome legível
     try {
       const r = await fetch(
@@ -497,6 +510,7 @@
         { headers: { 'Accept-Language': 'pt-BR,pt' } }
       );
       const data = await r.json();
+      if (versaoFormulario !== _versaoFormulario) return;
       const nome = data.display_name || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
 
       _origemCoords = { lat, lon, nome };
@@ -509,7 +523,7 @@
 
       if (_mapa) _mapa.flyTo([lat, lon], 13, { animate: true, duration: 0.8 });
     } catch {
-      _origemCoords = { lat, lon, nome: `Minha posição (${lat.toFixed(4)}, ${lon.toFixed(4)})` };
+      if (versaoFormulario === _versaoFormulario) _origemCoords = { lat, lon, nome: `Minha posição (${lat.toFixed(4)}, ${lon.toFixed(4)})` };
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '📍'; }
     }
@@ -522,13 +536,15 @@
 
   let _contadorWaypoints = 0;
 
-  function _adicionarWaypoint() {
+  function _adicionarWaypoint(coords = null) {
+    // O listener de clique pode passar um Event; somente coordenadas são restauradas.
+    if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lon)) coords = null;
     const lista = document.getElementById('lista-waypoints');
     if (!lista) return;
 
     const id = `wp-${++_contadorWaypoints}`;
     const idx = _waypointsCoords.length;
-    _waypointsCoords.push(null); // reserva posição
+    _waypointsCoords.push(coords);
 
     const letras = ['C', 'D', 'E', 'F', 'G'];
     const letra  = letras[idx] || String(idx + 3);
@@ -549,11 +565,15 @@
       </div>`;
 
     lista.appendChild(div);
+    if (coords) {
+      div.querySelector('.wp-input').value = coords.nome;
+      div.querySelector('.rota-campo__wrap').classList.add('rota-campo__wrap--ok');
+    }
 
     // Busca ao clicar
     div.querySelector('.wp-busca-btn').addEventListener('click', async () => {
       const input = div.querySelector('.wp-input');
-      const result = await _buscarWaypoint(input, Number(div.dataset.idx));
+      const result = await _buscarWaypoint(input);
       if (result && _origemCoords && _destinoCoords) _debouncedRecalcular();
     });
 
@@ -561,7 +581,7 @@
     div.querySelector('.wp-input').addEventListener('keydown', async (e) => {
       if (e.key !== 'Enter') return;
       const input = div.querySelector('.wp-input');
-      const result = await _buscarWaypoint(input, Number(div.dataset.idx));
+      const result = await _buscarWaypoint(input);
       if (result && _origemCoords && _destinoCoords) _debouncedRecalcular();
     });
 
@@ -580,7 +600,7 @@
     });
   }
 
-  async function _buscarWaypoint(inputEl, idx) {
+  async function _buscarWaypoint(inputEl) {
     const termo = inputEl.value.trim();
     if (!termo) return null;
 
@@ -589,6 +609,9 @@
 
     try {
       const res = await _geocodificar(termo);
+      // Uma busca pendente não pode recriar uma parada removida nem usar seu índice antigo.
+      if (!inputEl.isConnected || inputEl.value.trim() !== termo) return null;
+      const idx = Number(inputEl.closest('.rota-campo').dataset.idx);
       if (!res) { wrap?.classList.add('rota-campo__wrap--erro'); _waypointsCoords[idx] = null; return null; }
       _waypointsCoords[idx] = res;
       wrap?.classList.add('rota-campo__wrap--ok');
@@ -1534,6 +1557,7 @@
         origemCoords: _origemCoords,
         destinoCoords: _destinoCoords,
         waypoints: _waypointsCoords.filter(Boolean),
+        veiculo: _veiculoAtivo,
         avisoBloqueio,
         bloqueiosNaRota: bloqueiosNaRotaFinal,
       };
@@ -1704,28 +1728,37 @@
   let _painelMinimizado = false;
   let _painelExpandido = false;
 
-  function _setPainelMinimizado(ativo) {
+  function _atualizarEstadoPainel() {
     const painel = document.querySelector('.rota-painel');
     const alca   = document.getElementById('rota-painel-alca');
     const status = document.querySelector('.rota-painel__status');
+    const botao = document.getElementById('btn-rota-painel-expandir');
     if (!painel || !alca) return;
 
-    if (!painel.classList.contains('rota-painel--minimizado')) {
-      painel.dataset.alturaExpandida = String(painel.scrollHeight);
-    }
-
-    painel.style.removeProperty('--rota-painel-offset');
-    _painelMinimizado = Boolean(ativo);
-    _painelExpandido = false;
+    painel.style.removeProperty('height');
     painel.classList.toggle('rota-painel--minimizado', _painelMinimizado);
-    painel.classList.remove('rota-painel--expandido');
+    painel.classList.toggle('rota-painel--expandido', _painelExpandido);
+    if (_painelMinimizado) painel.scrollTop = 0;
+    painel.querySelectorAll('.rota-form, .rota-resultado').forEach((el) => { el.inert = _painelMinimizado; });
     alca.setAttribute('aria-label', _painelMinimizado ? 'Expandir painel de rota' : 'Minimizar painel de rota');
     alca.setAttribute('aria-expanded', String(!_painelMinimizado));
     if (status) {
       status.textContent = _painelMinimizado
         ? 'Clique ou arraste para cima para abrir'
-        : 'Clique ou arraste para baixo para minimizar';
+        : _painelExpandido ? 'Arraste para baixo para voltar ao tamanho normal'
+        : 'Arraste para ampliar ou minimizar';
     }
+    if (botao) {
+      botao.textContent = _painelExpandido ? '⤡' : '⤢';
+      botao.setAttribute('aria-label', _painelExpandido ? 'Voltar ao tamanho normal' : 'Expandir painel para tela completa');
+      botao.setAttribute('aria-expanded', String(_painelExpandido));
+    }
+  }
+
+  function _setPainelMinimizado(ativo) {
+    _painelMinimizado = Boolean(ativo);
+    _painelExpandido = false;
+    _atualizarEstadoPainel();
   }
 
   function _alternarPainelMinimizado() {
@@ -1733,20 +1766,9 @@
   }
 
   function _setPainelExpandido(ativo) {
-    const painel = document.querySelector('.rota-painel');
-    const status = document.querySelector('.rota-painel__status');
-    const botao = document.getElementById('btn-rota-painel-expandir');
-    if (!painel) return;
     _painelExpandido = Boolean(ativo);
     _painelMinimizado = false;
-    painel.style.removeProperty('--rota-painel-offset');
-    painel.classList.remove('rota-painel--minimizado');
-    painel.classList.toggle('rota-painel--expandido', _painelExpandido);
-    if (status) status.textContent = _painelExpandido ? 'Tela completa — arraste para baixo para voltar' : 'Arraste para cima para ver mais detalhes';
-    if (botao) {
-      botao.textContent = _painelExpandido ? '⤡' : '⤢';
-      botao.setAttribute('aria-label', _painelExpandido ? 'Voltar ao tamanho normal' : 'Expandir painel para tela completa');
-    }
+    _atualizarEstadoPainel();
   }
 
   function _inicializarPainelMinimizado() {
@@ -1755,59 +1777,69 @@
     const cabecalho = painel?.querySelector('.rota-painel__cabecalho');
     if (!painel || !alca) return;
 
-    let ativo = false;
+    let ponteiro = null;
     let arrastou = false;
     let inicioY = 0;
-    alca.addEventListener('click', (evento) => {
-      if (arrastou) {
+    let alturaInicial = 0;
+    let alturaMinima = 94;
+    let alturaMaxima = 0;
+    const areaArraste = cabecalho || alca;
+    areaArraste.addEventListener('click', (evento) => {
+      if (evento.target.closest('button') && !alca.contains(evento.target)) return;
+      if (arrastou && evento.detail !== 0) {
         evento.preventDefault();
         arrastou = false;
         return;
       }
       _alternarPainelMinimizado();
     });
-    alca.addEventListener('keydown', (evento) => {
-      if (evento.key !== 'Enter' && evento.key !== ' ') return;
-      evento.preventDefault();
-      _alternarPainelMinimizado();
-    });
 
-    const areaArraste = cabecalho || alca;
     areaArraste.addEventListener('pointerdown', (evento) => {
-      if (evento.target.closest('button') && evento.target !== alca) return;
-      ativo = true;
+      if (ponteiro !== null || evento.isPrimary === false || evento.button !== 0) return;
+      if (evento.target.closest('button') && !alca.contains(evento.target)) return;
+      ponteiro = evento.pointerId;
       arrastou = false;
       inicioY = evento.clientY;
-      painel.classList.add('rota-painel--dragging');
+      alturaInicial = painel.getBoundingClientRect().height;
+      alturaMinima = Math.ceil(areaArraste.getBoundingClientRect().height + 12);
+      alturaMaxima = painel.parentElement.clientHeight;
+      painel.style.setProperty('--rota-painel-altura-minima', `${alturaMinima}px`);
       areaArraste.setPointerCapture(evento.pointerId);
     });
 
     areaArraste.addEventListener('pointermove', (evento) => {
-      if (!ativo) return;
+      if (evento.pointerId !== ponteiro) return;
       const delta = evento.clientY - inicioY;
-      if (Math.abs(delta) < 8) return;
+      if (!arrastou && Math.abs(delta) < 8) return;
       arrastou = true;
+      painel.classList.add('rota-painel--dragging');
+      painel.classList.remove('rota-painel--minimizado');
+      painel.style.height = `${Math.max(alturaMinima, Math.min(alturaMaxima, alturaInicial - delta))}px`;
     });
 
     areaArraste.addEventListener('pointerup', (evento) => {
-      if (!ativo) return;
-      ativo = false;
+      if (evento.pointerId !== ponteiro) return;
+      ponteiro = null;
       const delta = evento.clientY - inicioY;
+      painel.classList.remove('rota-painel--dragging');
       if (delta <= -45) {
         if (_painelMinimizado) _setPainelExpandido(false);
         else _setPainelExpandido(true);
       } else if (delta >= 45) {
         if (_painelExpandido) _setPainelExpandido(false);
         else _setPainelMinimizado(true);
-      }
-      painel.classList.remove('rota-painel--dragging');
+      } else _atualizarEstadoPainel();
       if (areaArraste.hasPointerCapture?.(evento.pointerId)) areaArraste.releasePointerCapture(evento.pointerId);
     });
 
-    areaArraste.addEventListener('pointercancel', () => {
-      ativo = false;
+    const cancelarArraste = () => {
+      if (ponteiro === null) return;
+      ponteiro = null;
       painel.classList.remove('rota-painel--dragging');
-    });
+      _atualizarEstadoPainel();
+    };
+    areaArraste.addEventListener('pointercancel', cancelarArraste);
+    areaArraste.addEventListener('lostpointercapture', cancelarArraste);
 
     document.getElementById('btn-rota-painel-expandir')?.addEventListener('click', () => _setPainelExpandido(!_painelExpandido));
     _setPainelExpandido(false);
@@ -1929,9 +1961,13 @@
     const form      = document.getElementById('rota-form');
     const resultado = document.getElementById('rota-resultado');
     if (!form || !resultado) return;
+    _editandoRota = false;
+    _debouncedRecalcular.cancelar();
 
     form.hidden      = true;
     resultado.hidden = false;
+    document.querySelector('.rota-painel__titulo').textContent = 'Resumo da rota';
+    document.querySelector('.rota-painel').scrollTop = 0;
 
     document.getElementById('resultado-distancia').textContent = Dados.formatarDistancia(resumo.distance);
     document.getElementById('resultado-duracao').textContent   = Dados.formatarDuracao(resumo.duration);
@@ -1962,6 +1998,7 @@
           })
           .join('<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>');
       } else {
+        elWPs.replaceChildren();
         elWPs.hidden = true;
       }
     }
@@ -1970,6 +2007,7 @@
   function _mostrarErro(msg) {
     const el = document.getElementById('rota-erro');
     if (!el) return;
+    if (document.getElementById('rota-form')?.hidden) _voltarParaForm();
     el.hidden = false;
     el.textContent = `⚠️  ${msg}`;
   }
@@ -1980,8 +2018,16 @@
   }
 
   function _voltarParaForm() {
+    _editandoRota = Boolean(window.RottaEstado?.resumo);
+    _versaoCalculo++;
+    _debouncedRecalcular.cancelar();
+    const voltar = document.getElementById('btn-voltar-rota');
+    if (voltar) voltar.hidden = !window.RottaEstado?.rotaGeoJSON;
     document.getElementById('rota-form').hidden     = false;
     document.getElementById('rota-resultado').hidden = true;
+    document.querySelector('.rota-painel__titulo').textContent = 'Planejar rota';
+    document.querySelector('.rota-painel').scrollTop = 0;
+    _setPainelExpandido(false);
     _setBotao('idle');
     _pararNavegacao();
   }
@@ -1990,6 +2036,37 @@
   // ══════════════════════════════════════════
   //  OBSERVER — destrói mapa ao sair da aba
   // ══════════════════════════════════════════
+
+  function _voltarParaRotaAtual() {
+    const estado = window.RottaEstado;
+    if (!estado?.rotaGeoJSON || !estado.resumo) return;
+    _versaoCalculo++;
+    _versaoFormulario++;
+    _debouncedRecalcular.cancelar();
+    _origemCoords = estado.origemCoords;
+    _destinoCoords = estado.destinoCoords;
+    for (const [campo, coords] of [['origem', _origemCoords], ['destino', _destinoCoords]]) {
+      const input = document.getElementById(`input-${campo}`);
+      input.value = coords?.nome || '';
+      const wrap = input.closest('.rota-campo__wrap');
+      wrap?.classList.remove('rota-campo__wrap--erro');
+      wrap?.classList.toggle('rota-campo__wrap--ok', Boolean(coords));
+    }
+    document.getElementById('lista-waypoints').replaceChildren();
+    _waypointsCoords = [];
+    (estado.waypoints || []).forEach((coords) => _adicionarWaypoint(coords));
+    _aplicarVeiculoAtivo(estado.veiculo || _veiculoAtivo);
+    _instrucoes = estado.instrucoes || [];
+    _esconderErro();
+    _setBotao('idle');
+    // Não restaura uma geometria que passou a cruzar um bloqueio conhecido.
+    if (_encontrarBloqueiosNaRota(estado.rotaGeoJSON, _obterBloqueiosParaRota()).length) {
+      _mostrarErro('A rota atual foi afetada por um bloqueio. Calcule uma nova alternativa.');
+      return;
+    }
+    _mostrarResultado(estado.resumo);
+    _desenharRota();
+  }
 
   function _observarRemocao() {
     const conteudo = document.getElementById('conteudo');
@@ -2022,24 +2099,24 @@
 
     // Busca origem
     document.getElementById('btn-origem-busca')?.addEventListener('click', async () => {
-      await _buscarLocal('origem');
-      if (_origemCoords && _destinoCoords) _debouncedRecalcular();
+      const resultado = await _buscarLocal('origem');
+      if (resultado && _origemCoords && _destinoCoords) _debouncedRecalcular();
     });
     document.getElementById('input-origem')?.addEventListener('keydown', async (e) => {
       if (e.key !== 'Enter') return;
-      await _buscarLocal('origem');
-      if (_origemCoords && _destinoCoords) _debouncedRecalcular();
+      const resultado = await _buscarLocal('origem');
+      if (resultado && _origemCoords && _destinoCoords) _debouncedRecalcular();
     });
 
     // Busca destino
     document.getElementById('btn-destino-busca')?.addEventListener('click', async () => {
-      await _buscarLocal('destino');
-      if (_origemCoords && _destinoCoords) _debouncedRecalcular();
+      const resultado = await _buscarLocal('destino');
+      if (resultado && _origemCoords && _destinoCoords) _debouncedRecalcular();
     });
     document.getElementById('input-destino')?.addEventListener('keydown', async (e) => {
       if (e.key !== 'Enter') return;
-      await _buscarLocal('destino');
-      if (_origemCoords && _destinoCoords) _debouncedRecalcular();
+      const resultado = await _buscarLocal('destino');
+      if (resultado && _origemCoords && _destinoCoords) _debouncedRecalcular();
     });
 
     // Minha localização
@@ -2053,6 +2130,7 @@
 
     // Nova rota
     document.getElementById('btn-nova-rota')?.addEventListener('click', _voltarParaForm);
+    document.getElementById('btn-voltar-rota')?.addEventListener('click', _voltarParaRotaAtual);
 
     // Iniciar / parar navegação
     const botaoNavegacao = document.getElementById('btn-iniciar-nav');
@@ -2063,6 +2141,9 @@
 
     // Restaura estado anterior
     const estado = window.RottaEstado;
+    const paradas = estado?.waypoints || _waypointsCoords;
+    _waypointsCoords = [];
+    paradas.forEach((coords) => _adicionarWaypoint(coords));
     if (estado?.resumo) {
       if (estado.origemCoords) {
         _origemCoords = estado.origemCoords;
